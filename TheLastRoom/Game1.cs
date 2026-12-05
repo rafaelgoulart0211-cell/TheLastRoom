@@ -1,0 +1,113 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using TheLastRoom.Core;
+
+namespace TheLastRoom;
+
+public class Game1 : Game
+{
+    private const int InitialWindowScale = 4;
+
+    private readonly GraphicsDeviceManager _graphics;
+    private readonly Arena _arena = new();
+    private SpriteBatch _spriteBatch;
+    private RenderTarget2D _canvas;
+    private Texture2D _throneRoom;
+    private Texture2D _vaelen;
+    private Texture2D _kaelen;
+
+    public Game1()
+    {
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = Tuning.CanvasWidth * InitialWindowScale,
+            PreferredBackBufferHeight = Tuning.CanvasHeight * InitialWindowScale
+        };
+        Content.RootDirectory = "Content";
+        Window.Title = "The Last Room";
+        Window.AllowUserResizing = true;
+    }
+
+    protected override void LoadContent()
+    {
+        _spriteBatch = new SpriteBatch(GraphicsDevice);
+        _canvas = new RenderTarget2D(GraphicsDevice, Tuning.CanvasWidth, Tuning.CanvasHeight);
+        _throneRoom = Content.Load<Texture2D>("Textures/ThroneRoom");
+        _vaelen = Content.Load<Texture2D>("Textures/VaelenIdle");
+        _kaelen = Content.Load<Texture2D>("Textures/KaelenIdle");
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        var keyboard = Keyboard.GetState();
+        if (keyboard.IsKeyDown(Keys.Escape))
+        {
+            Exit();
+            return;
+        }
+
+        bool left = keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left);
+        bool right = keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right);
+        int direction = (right ? 1 : 0) - (left ? 1 : 0);
+        _arena.MoveVaelen(direction, (float)gameTime.ElapsedGameTime.TotalSeconds);
+
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        GraphicsDevice.SetRenderTarget(_canvas);
+        GraphicsDevice.Clear(Color.Black);
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _spriteBatch.Draw(_throneRoom, Vector2.Zero, Color.White);
+        DrawStandingSprite(_kaelen, _arena.KaelenX, Tuning.KaelenStandingHeight, SpriteEffects.None);
+        DrawStandingSprite(_vaelen, _arena.VaelenX, Tuning.VaelenStandingHeight,
+            _arena.VaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
+        _spriteBatch.End();
+
+        GraphicsDevice.SetRenderTarget(null);
+        GraphicsDevice.Clear(Color.Black);
+        var backBuffer = GraphicsDevice.PresentationParameters;
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _spriteBatch.Draw(_canvas, GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight), Color.White);
+        _spriteBatch.End();
+
+        base.Draw(gameTime);
+    }
+
+    private void DrawStandingSprite(Texture2D texture, float feetX, int height, SpriteEffects effects)
+    {
+        // The prepared images put the foot anchor at the centre of their bottom edge.
+        int width = (int)MathF.Round(texture.Width * (float)height / texture.Height);
+        var destination = new Rectangle((int)MathF.Round(feetX) - width / 2,
+            Tuning.FloorY - height, width, height);
+        _spriteBatch.Draw(texture, destination, null, Color.White, 0f, Vector2.Zero, effects, 0f);
+    }
+
+    private static Rectangle GetCanvasDestination(int backBufferWidth, int backBufferHeight)
+    {
+        float scale = MathF.Min((float)backBufferWidth / Tuning.CanvasWidth,
+            (float)backBufferHeight / Tuning.CanvasHeight);
+        if (scale >= 1f)
+        {
+            scale = MathF.Floor(scale);
+        }
+
+        int width = Math.Max(1, (int)MathF.Round(Tuning.CanvasWidth * scale));
+        int height = Math.Max(1, (int)MathF.Round(Tuning.CanvasHeight * scale));
+        return new Rectangle((backBufferWidth - width) / 2, (backBufferHeight - height) / 2, width, height);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _canvas?.Dispose();
+            _spriteBatch?.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

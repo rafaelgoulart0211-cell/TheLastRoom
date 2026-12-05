@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TheLastRoom/TheLastRoom.csproj" />
+  <Project Path="TheLastRoom.Core/TheLastRoom.Core.csproj" />
+</Solution>
