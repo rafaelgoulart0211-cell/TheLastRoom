@@ -27,4 +27,4 @@ The player controls Vaelen, the Ashen King, and defends one Gothic throne room a
 
 ## Stage 1 art preparation
 
-`ThroneRoom.png` is a centred 16:9 crop of `The Last Room Background.png` downsampled to 320 × 180. `VaelenIdle.png` and `KaelenIdle.png` derive from `Boss.png` and `Hero.png`. Both had low-alpha padding removed, then were cropped and proportionally downsampled to 98 and 59 pixels tall. Each texture places its foot anchor at the centre of its bottom edge so mirroring preserves ground alignment. These textures derive from higher-resolution illustrations. Use the original files when preparing later animation frames.
+`ThroneRoom.png` is a centred 16:9 crop of `The Last Room Background.png` downsampled to 320 × 180 and sharpened at that size. `VaelenIdle.png` and `KaelenIdle.png` derive from `Boss.png` and `Hero.png`. The standing sprites were cropped, proportionally downsampled to 69 and 41 pixels tall, then sharpened with their alpha preserved. Both textures place the foot anchor at the centre of the bottom edge so mirroring preserves ground alignment. Use the original higher-resolution illustrations when preparing later animation frames.

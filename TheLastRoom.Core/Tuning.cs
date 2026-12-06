@@ -13,7 +13,7 @@ public static class Tuning
     public const int KaelenSpawnX = ArenaLeft;
 
     // Provisional character scale and movement speed in canvas pixels.
-    public const int VaelenStandingHeight = 98;
+    public const int VaelenStandingHeight = 69;
     public const float KaelenHeightRatio = 0.60f;
     public const float VaelenMoveSpeed = 62f;
 
