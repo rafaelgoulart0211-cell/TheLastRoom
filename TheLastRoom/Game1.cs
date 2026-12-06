@@ -17,6 +17,7 @@ public class Game1 : Game
     private Texture2D _throneRoom;
     private Texture2D _vaelen;
     private Texture2D _kaelen;
+    private KeyboardState _previousKeyboard;
 
     public Game1()
     {
@@ -51,9 +52,17 @@ public class Game1 : Game
         bool left = keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left);
         bool right = keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right);
         int direction = (right ? 1 : 0) - (left ? 1 : 0);
-        _arena.MoveVaelen(direction, (float)gameTime.ElapsedGameTime.TotalSeconds);
+        bool jumpPressed = WasJustPressed(keyboard, Keys.Space);
+        bool rollPressed = WasJustPressed(keyboard, Keys.LeftShift) || WasJustPressed(keyboard, Keys.RightShift);
+        _arena.Update((float)gameTime.ElapsedGameTime.TotalSeconds, direction, jumpPressed, rollPressed);
+        _previousKeyboard = keyboard;
 
         base.Update(gameTime);
+    }
+
+    private bool WasJustPressed(KeyboardState keyboard, Keys key)
+    {
+        return keyboard.IsKeyDown(key) && _previousKeyboard.IsKeyUp(key);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -62,8 +71,8 @@ public class Game1 : Game
         GraphicsDevice.Clear(Color.Black);
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _spriteBatch.Draw(_throneRoom, Vector2.Zero, Color.White);
-        DrawStandingSprite(_kaelen, _arena.KaelenX, Tuning.KaelenStandingHeight, SpriteEffects.None);
-        DrawStandingSprite(_vaelen, _arena.VaelenX, Tuning.VaelenStandingHeight,
+        DrawStandingSprite(_kaelen, _arena.KaelenX, Tuning.FloorY, Tuning.KaelenStandingHeight, SpriteEffects.None);
+        DrawStandingSprite(_vaelen, _arena.VaelenX, _arena.VaelenFeetY, Tuning.VaelenStandingHeight,
             _arena.VaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
         _spriteBatch.End();
 
@@ -77,12 +86,12 @@ public class Game1 : Game
         base.Draw(gameTime);
     }
 
-    private void DrawStandingSprite(Texture2D texture, float feetX, int height, SpriteEffects effects)
+    private void DrawStandingSprite(Texture2D texture, float feetX, float feetY, int height, SpriteEffects effects)
     {
         // The prepared images put the foot anchor at the centre of their bottom edge.
         int width = (int)MathF.Round(texture.Width * (float)height / texture.Height);
         var destination = new Rectangle((int)MathF.Round(feetX) - width / 2,
-            Tuning.FloorY - height, width, height);
+            (int)MathF.Round(feetY) - height, width, height);
         _spriteBatch.Draw(texture, destination, null, Color.White, 0f, Vector2.Zero, effects, 0f);
     }
 

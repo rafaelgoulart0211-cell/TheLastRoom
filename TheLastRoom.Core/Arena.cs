@@ -2,22 +2,73 @@ namespace TheLastRoom.Core;
 
 public sealed class Arena
 {
+    private float _vaelenVerticalSpeed;
+    private double _rollTimeRemaining;
+    private int _rollDirection;
+
     public float VaelenX { get; private set; } = Tuning.VaelenSpawnX;
     public float KaelenX { get; } = Tuning.KaelenSpawnX;
+    public float VaelenFeetY { get; private set; } = Tuning.FloorY;
     public bool VaelenFacesLeft { get; private set; } = true;
+    public bool IsVaelenGrounded => VaelenFeetY == Tuning.FloorY && _vaelenVerticalSpeed == 0f;
+    public bool IsVaelenRolling => _rollTimeRemaining > 0;
 
-    public void MoveVaelen(int direction, float elapsedSeconds)
+    public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false)
     {
-        if (!float.IsFinite(elapsedSeconds) || elapsedSeconds <= 0f)
+        if (!float.IsFinite(dt) || dt <= 0f)
             return;
 
         int movementDirection = Math.Clamp(direction, -1, 1);
-        float distance = movementDirection * Tuning.VaelenMoveSpeed * elapsedSeconds;
+        if (IsVaelenGrounded && !IsVaelenRolling)
+        {
+            if (jumpPressed)
+            {
+                _vaelenVerticalSpeed = -Tuning.VaelenJumpSpeed;
+            }
+            else if (rollPressed)
+            {
+                int facingDirection = VaelenFacesLeft ? -1 : 1;
+                _rollDirection = movementDirection == 0 ? facingDirection : movementDirection;
+                _rollTimeRemaining = Tuning.VaelenRollDuration;
+            }
+        }
+
+        // A tick can straddle the end of a roll. Use each speed for its share of the tick.
+        double rollSeconds = Math.Min(dt, _rollTimeRemaining);
+        if (rollSeconds > 0)
+        {
+            MoveVaelen(_rollDirection, Tuning.VaelenRollSpeed, (float)rollSeconds);
+            _rollTimeRemaining -= rollSeconds;
+        }
+
+        MoveVaelen(movementDirection, Tuning.VaelenMoveSpeed, dt - (float)rollSeconds);
+        if (!IsVaelenGrounded)
+            UpdateJump(dt);
+    }
+
+    private void MoveVaelen(int direction, float speed, float dt)
+    {
+        float distance = direction * speed * dt;
         float nextX = Math.Clamp(VaelenX + distance, Tuning.ArenaLeft, Tuning.ArenaRight);
         if (nextX == VaelenX)
             return;
 
         VaelenX = nextX;
-        VaelenFacesLeft = movementDirection < 0;
+        VaelenFacesLeft = direction < 0;
+    }
+
+    private void UpdateJump(float dt)
+    {
+        // Integrate constant gravity over the whole tick to preserve the jump across update rates.
+        float nextY = VaelenFeetY + dt * (_vaelenVerticalSpeed + 0.5f * Tuning.Gravity * dt);
+        if (nextY >= Tuning.FloorY)
+        {
+            VaelenFeetY = Tuning.FloorY;
+            _vaelenVerticalSpeed = 0f;
+            return;
+        }
+
+        VaelenFeetY = nextY;
+        _vaelenVerticalSpeed += Tuning.Gravity * dt;
     }
 }

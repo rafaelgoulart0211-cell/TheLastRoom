@@ -17,5 +17,11 @@ public static class Tuning
     public const float KaelenHeightRatio = 0.60f;
     public const float VaelenMoveSpeed = 62f;
 
+    // Provisional jump and roll settings in canvas pixels and seconds.
+    public const float VaelenJumpSpeed = 240f;
+    public const float Gravity = 1200f;
+    public const float VaelenRollSpeed = 160f;
+    public const float VaelenRollDuration = 0.25f;
+
     public static int KaelenStandingHeight => (int)MathF.Round(VaelenStandingHeight * KaelenHeightRatio);
 }
