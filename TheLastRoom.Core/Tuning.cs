@@ -23,5 +23,14 @@ public static class Tuning
     public const float VaelenRollSpeed = 160f;
     public const float VaelenRollDuration = 0.25f;
 
+    public const int KaelenMaxHealth = 100;
+
+    // Provisional Cleave damage, forward reach in canvas pixels and phase lengths in seconds.
+    public const int CleaveDamage = 25;
+    public const float CleaveReach = 36f;
+    public const float CleaveWindUp = 0.20f;
+    public const float CleaveActive = 0.10f;
+    public const float CleaveRecovery = 0.30f;
+
     public static int KaelenStandingHeight => (int)MathF.Round(VaelenStandingHeight * KaelenHeightRatio);
 }

@@ -2,6 +2,7 @@ namespace TheLastRoom.Core;
 
 public sealed class Arena
 {
+    private readonly CleaveAttack _cleave = new();
     private float _vaelenVerticalSpeed;
     private double _rollTimeRemaining;
     private int _rollDirection;
@@ -12,14 +13,17 @@ public sealed class Arena
     public bool VaelenFacesLeft { get; private set; } = true;
     public bool IsVaelenGrounded => VaelenFeetY == Tuning.FloorY && _vaelenVerticalSpeed == 0f;
     public bool IsVaelenRolling => _rollTimeRemaining > 0;
+    public AttackPhase CleavePhase => _cleave.Phase;
+    public int KaelenHealth { get; private set; } = Tuning.KaelenMaxHealth;
 
-    public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false)
+    public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false,
+        bool cleavePressed = false)
     {
         if (!float.IsFinite(dt) || dt <= 0f)
             return;
 
         int movementDirection = Math.Clamp(direction, -1, 1);
-        if (IsVaelenGrounded && !IsVaelenRolling)
+        if (IsVaelenGrounded && !IsVaelenRolling && CleavePhase == AttackPhase.Ready)
         {
             if (jumpPressed)
             {
@@ -31,6 +35,21 @@ public sealed class Arena
                 _rollDirection = movementDirection == 0 ? facingDirection : movementDirection;
                 _rollTimeRemaining = Tuning.VaelenRollDuration;
             }
+            else if (cleavePressed)
+            {
+                _cleave.Start();
+            }
+        }
+
+        if (CleavePhase != AttackPhase.Ready)
+        {
+            float distanceAhead = VaelenFacesLeft ? VaelenX - KaelenX : KaelenX - VaelenX;
+            var (walkSeconds, hit) = _cleave.Advance(dt, distanceAhead);
+            if (hit)
+                KaelenHealth = Math.Max(0, KaelenHealth - Tuning.CleaveDamage);
+
+            MoveVaelen(movementDirection, Tuning.VaelenMoveSpeed, walkSeconds);
+            return;
         }
 
         // A tick can straddle the end of a roll. Use each speed for its share of the tick.

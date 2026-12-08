@@ -17,6 +17,7 @@ public class Game1 : Game
     private Texture2D _throneRoom;
     private Texture2D _vaelen;
     private Texture2D _kaelen;
+    private Texture2D _pixel;
     private KeyboardState _previousKeyboard;
 
     public Game1()
@@ -38,6 +39,8 @@ public class Game1 : Game
         _throneRoom = Content.Load<Texture2D>("Textures/ThroneRoom");
         _vaelen = Content.Load<Texture2D>("Textures/VaelenIdle");
         _kaelen = Content.Load<Texture2D>("Textures/KaelenIdle");
+        _pixel = new Texture2D(GraphicsDevice, 1, 1);
+        _pixel.SetData(new[] { Color.White });
     }
 
     protected override void Update(GameTime gameTime)
@@ -54,7 +57,8 @@ public class Game1 : Game
         int direction = (right ? 1 : 0) - (left ? 1 : 0);
         bool jumpPressed = WasJustPressed(keyboard, Keys.Space);
         bool rollPressed = WasJustPressed(keyboard, Keys.LeftShift) || WasJustPressed(keyboard, Keys.RightShift);
-        _arena.Update((float)gameTime.ElapsedGameTime.TotalSeconds, direction, jumpPressed, rollPressed);
+        bool cleavePressed = WasJustPressed(keyboard, Keys.J);
+        _arena.Update((float)gameTime.ElapsedGameTime.TotalSeconds, direction, jumpPressed, rollPressed, cleavePressed);
         _previousKeyboard = keyboard;
 
         base.Update(gameTime);
@@ -71,9 +75,11 @@ public class Game1 : Game
         GraphicsDevice.Clear(Color.Black);
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
         _spriteBatch.Draw(_throneRoom, Vector2.Zero, Color.White);
+        DrawCleaveCue();
         DrawStandingSprite(_kaelen, _arena.KaelenX, Tuning.FloorY, Tuning.KaelenStandingHeight, SpriteEffects.None);
         DrawStandingSprite(_vaelen, _arena.VaelenX, _arena.VaelenFeetY, Tuning.VaelenStandingHeight,
             _arena.VaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
+        DrawKaelenHealth();
         _spriteBatch.End();
 
         GraphicsDevice.SetRenderTarget(null);
@@ -84,6 +90,45 @@ public class Game1 : Game
         _spriteBatch.End();
 
         base.Draw(gameTime);
+    }
+
+    private void DrawCleaveCue()
+    {
+        AttackPhase phase = _arena.CleavePhase;
+        if (phase != AttackPhase.WindUp && phase != AttackPhase.Active)
+            return;
+
+        int reach = (int)MathF.Round(Tuning.CleaveReach);
+        int feetX = (int)MathF.Round(_arena.VaelenX);
+        int left = _arena.VaelenFacesLeft ? feetX - reach : feetX;
+        if (phase == AttackPhase.WindUp)
+        {
+            var warning = new Rectangle(left, Tuning.FloorY - 4, reach, 1);
+            _spriteBatch.Draw(_pixel, warning, new Color(192, 123, 51));
+        }
+        else
+        {
+            var strike = new Rectangle(left, Tuning.FloorY - Tuning.KaelenStandingHeight / 2, reach, 3);
+            _spriteBatch.Draw(_pixel, strike, new Color(255, 215, 132));
+        }
+    }
+
+    private void DrawKaelenHealth()
+    {
+        const int width = 50;
+        const int height = 6;
+        const int margin = 10;
+        var frame = new Rectangle(Tuning.CanvasWidth - width - margin, margin, width, height);
+        var track = new Rectangle(frame.X + 1, frame.Y + 1, width - 2, height - 2);
+        _spriteBatch.Draw(_pixel, frame, new Color(145, 105, 54));
+        _spriteBatch.Draw(_pixel, track, new Color(35, 23, 24));
+
+        int fillWidth = track.Width * _arena.KaelenHealth / Tuning.KaelenMaxHealth;
+        if (fillWidth > 0)
+        {
+            var fill = new Rectangle(track.X, track.Y, fillWidth, track.Height);
+            _spriteBatch.Draw(_pixel, fill, new Color(223, 175, 85));
+        }
     }
 
     private void DrawStandingSprite(Texture2D texture, float feetX, float feetY, int height, SpriteEffects effects)
@@ -113,6 +158,7 @@ public class Game1 : Game
     {
         if (disposing)
         {
+            _pixel?.Dispose();
             _canvas?.Dispose();
             _spriteBatch?.Dispose();
         }
