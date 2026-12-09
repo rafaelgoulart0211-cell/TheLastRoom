@@ -8,9 +8,9 @@ namespace TheLastRoom;
 
 public class Game1 : Game
 {
-    private const int RenderScale = 4;
-    private const int RenderWidth = Tuning.CanvasWidth * RenderScale;
-    private const int RenderHeight = Tuning.CanvasHeight * RenderScale;
+    private const int RenderWidth = Tuning.MenuWidth;
+    private const int RenderHeight = Tuning.MenuHeight;
+    private const int RenderScale = RenderWidth / Tuning.CanvasWidth;
     private const int HealthBarWidth = 50;
     private const int HudMargin = 10;
 
@@ -18,13 +18,18 @@ public class Game1 : Game
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly RunSession _run = new();
+    private readonly MainMenu _menu = new();
     private SpriteBatch _spriteBatch;
     private RenderTarget2D _canvas;
     private Texture2D _throneRoom;
     private Texture2D _vaelen;
     private Texture2D _kaelen;
     private Texture2D _pixel;
+    private MainMenuView _menuView;
     private KeyboardState _previousKeyboard;
+    private MouseState _previousMouse;
+    private bool _menuInputPrimed;
+    private Point _windowedSize = new(RenderWidth, RenderHeight);
     private (RunPhase Phase, int EncounterNumber) _shownStatus;
 
     public Game1()
@@ -32,11 +37,13 @@ public class Game1 : Game
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = RenderWidth,
-            PreferredBackBufferHeight = RenderHeight
+            PreferredBackBufferHeight = RenderHeight,
+            HardwareModeSwitch = false
         };
         Content.RootDirectory = "Content";
         Window.Title = "The Last Room";
         Window.AllowUserResizing = true;
+        IsMouseVisible = true;
     }
 
     protected override void LoadContent()
@@ -48,11 +55,25 @@ public class Game1 : Game
         _kaelen = Content.Load<Texture2D>("Textures/KaelenIdle");
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
+        _menuView = new MainMenuView(Content, _pixel);
     }
 
     protected override void Update(GameTime gameTime)
     {
         var keyboard = Keyboard.GetState();
+        if (_menu.Screen != MenuScreen.Playing)
+        {
+            var mouse = Mouse.GetState(Window);
+            if (_menuInputPrimed && IsActive)
+                UpdateMenu(keyboard, mouse);
+
+            _menuInputPrimed = true;
+            _previousKeyboard = keyboard;
+            _previousMouse = mouse;
+            base.Update(gameTime);
+            return;
+        }
+
         if (keyboard.IsKeyDown(Keys.Escape))
         {
             Exit();
@@ -80,11 +101,87 @@ public class Game1 : Game
         return keyboard.IsKeyDown(key) && _previousKeyboard.IsKeyUp(key);
     }
 
+    private void UpdateMenu(KeyboardState keyboard, MouseState mouse)
+    {
+        bool up = WasJustPressed(keyboard, Keys.Up) || WasJustPressed(keyboard, Keys.W);
+        bool down = WasJustPressed(keyboard, Keys.Down) || WasJustPressed(keyboard, Keys.S);
+        int navigation = (down ? 1 : 0) - (up ? 1 : 0);
+        bool moved = mouse.Position != _previousMouse.Position;
+        bool clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
+
+        Rectangle client = Window.ClientBounds;
+        var backBuffer = GraphicsDevice.PresentationParameters;
+        Rectangle destination = GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
+        var viewport = new MenuBounds(destination.X, destination.Y, destination.Width, destination.Height);
+        MenuPoint? pointer = MainMenu.TryMapPointer(mouse.X, mouse.Y, client.Width, client.Height,
+            backBuffer.BackBufferWidth, backBuffer.BackBufferHeight, viewport, out var mapped) ? mapped : null;
+
+        MenuAction action = _menu.Update(navigation, WasJustPressed(keyboard, Keys.Enter),
+            WasJustPressed(keyboard, Keys.Escape), pointer, moved, clicked);
+        switch (action)
+        {
+            case MenuAction.Start:
+                _run.Restart();
+                IsMouseVisible = false;
+                UpdateWindowTitle();
+                break;
+            case MenuAction.ToggleFullscreen:
+                ToggleDisplayMode();
+                break;
+            case MenuAction.Exit:
+                Exit();
+                break;
+        }
+    }
+
+    private void ToggleDisplayMode()
+    {
+        if (_graphics.IsFullScreen)
+        {
+            _graphics.PreferredBackBufferWidth = _windowedSize.X;
+            _graphics.PreferredBackBufferHeight = _windowedSize.Y;
+        }
+        else
+        {
+            Rectangle client = Window.ClientBounds;
+            if (client.Width > 0 && client.Height > 0)
+                _windowedSize = client.Size;
+        }
+
+        _graphics.IsFullScreen = !_graphics.IsFullScreen;
+        _graphics.ApplyChanges();
+    }
+
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.SetRenderTarget(_canvas);
         GraphicsDevice.Clear(Color.Black);
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CanvasToRender);
+        if (_menu.Screen == MenuScreen.Playing)
+        {
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CanvasToRender);
+            DrawArena();
+        }
+        else
+        {
+            _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+            _menuView.Draw(_spriteBatch, _menu, _graphics.IsFullScreen);
+        }
+        _spriteBatch.End();
+
+        GraphicsDevice.SetRenderTarget(null);
+        GraphicsDevice.Clear(Color.Black);
+        var backBuffer = GraphicsDevice.PresentationParameters;
+        var destination = GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
+        bool wholePixelScale = destination.Width % RenderWidth == 0 && destination.Height % RenderHeight == 0;
+        _spriteBatch.Begin(samplerState: wholePixelScale ? SamplerState.PointClamp : SamplerState.LinearClamp);
+        _spriteBatch.Draw(_canvas, destination, Color.White);
+        _spriteBatch.End();
+
+        base.Draw(gameTime);
+    }
+
+    private void DrawArena()
+    {
         _spriteBatch.Draw(_throneRoom, new Rectangle(0, 0, Tuning.CanvasWidth, Tuning.CanvasHeight), Color.White);
         Arena arena = _run.Arena;
         if (arena.VaelenHealth > 0)
@@ -109,18 +206,6 @@ public class Game1 : Game
         DrawHealthBar(Tuning.CanvasWidth - HealthBarWidth - HudMargin,
             arena.KaelenHealth, arena.KaelenMaxHealth, new Color(223, 175, 85));
         DrawEncounterMarkers();
-        _spriteBatch.End();
-
-        GraphicsDevice.SetRenderTarget(null);
-        GraphicsDevice.Clear(Color.Black);
-        var backBuffer = GraphicsDevice.PresentationParameters;
-        var destination = GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
-        bool wholePixelScale = destination.Width % RenderWidth == 0 && destination.Height % RenderHeight == 0;
-        _spriteBatch.Begin(samplerState: wholePixelScale ? SamplerState.PointClamp : SamplerState.LinearClamp);
-        _spriteBatch.Draw(_canvas, destination, Color.White);
-        _spriteBatch.End();
-
-        base.Draw(gameTime);
     }
 
     private void UpdateWindowTitle()

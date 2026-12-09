@@ -5,6 +5,23 @@ public static class Tuning
     public const int CanvasWidth = 320;
     public const int CanvasHeight = 180;
 
+    // Menu bounds are in pixels on the existing 1280 × 720 render target.
+    public const int MenuWidth = 1280;
+    public const int MenuHeight = 720;
+    public const int MenuNavigationStep = 1;
+    public static MenuBounds StartGlowPatchBounds { get; } = new(452, 362, 376, 103);
+    internal static readonly MenuBounds[] TitleMenuButtons =
+    [
+        new(477, 372, 327, 85),
+        new(485, 466, 310, 61),
+        new(485, 543, 310, 60)
+    ];
+    internal static readonly MenuBounds[] OptionsMenuButtons =
+    [
+        new(405, 198, 470, 52),
+        new(510, 552, 260, 52)
+    ];
+
     // Provisional canvas positions chosen to line up with the supplied room art.
     public const int FloorY = 148;
     public const int ArenaLeft = 38;

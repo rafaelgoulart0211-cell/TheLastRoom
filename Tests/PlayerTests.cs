@@ -21,6 +21,7 @@ internal static class PlayerTests
             ("Ground roll stops at either arena boundary", RollAtArenaBoundaries),
             .. CombatTests.Cases,
             .. EnemyAITests.Cases,
+            .. MainMenuTests.Cases,
         ];
 
         int failures = 0;

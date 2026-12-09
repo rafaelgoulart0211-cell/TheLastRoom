@@ -29,3 +29,22 @@
 /processorParam:ColorKeyEnabled=False
 /processorParam:PremultiplyAlpha=True
 /build:Textures/KaelenIdle.png
+
+#begin Textures/MainMenu.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/MainMenu.png
+
+#begin Textures/StartGlowMask.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/StartGlowMask.png
+
+#begin Fonts/Menu.spritefont
+/importer:FontDescriptionImporter
+/processor:FontDescriptionProcessor
+/build:Fonts/Menu.spritefont
