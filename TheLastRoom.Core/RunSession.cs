@@ -1,0 +1,97 @@
+namespace TheLastRoom.Core;
+
+public enum RunPhase
+{
+    Fighting,
+    Respawning,
+    Victory,
+    Defeat
+}
+
+public sealed class RunSession
+{
+    public const int EncounterCount = Tuning.EncounterCount;
+
+    private EnemyAI _kaelen = new();
+    private double _respawnSeconds;
+
+    public RunSession()
+    {
+        Arena = new Arena();
+        _kaelen.BeginEncounter(EncounterNumber);
+    }
+
+    public Arena Arena { get; private set; }
+    public int EncounterNumber { get; private set; } = 1;
+    public RunPhase Phase { get; private set; } = RunPhase.Fighting;
+    internal int RememberedCleaveCount => _kaelen.RememberedCleaveCount;
+
+    public void Restart()
+    {
+        _kaelen = new EnemyAI();
+        StartEncounter(1, Tuning.VaelenMaxHealth);
+    }
+
+    public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false,
+        bool cleavePressed = false)
+    {
+        if (!float.IsFinite(dt) || dt <= 0f)
+            return;
+
+        // Small steps give Kaelen time to read a tell before a long frame reaches the strike.
+        double timeRemaining = Math.Min(dt, Tuning.MaxUpdateTime);
+        while (timeRemaining > 0 && (Phase is RunPhase.Fighting or RunPhase.Respawning))
+        {
+            if (Phase == RunPhase.Respawning)
+            {
+                double pause = Math.Min(timeRemaining, _respawnSeconds);
+                _respawnSeconds -= pause;
+                timeRemaining -= pause;
+                if (_respawnSeconds == 0)
+                {
+                    // The new duel starts at the spawn positions on its first frame.
+                    StartEncounter(EncounterNumber + 1, Arena.VaelenHealth);
+                    return;
+                }
+            }
+            else
+            {
+                double step = Math.Min(timeRemaining, Tuning.MaxSimulationStep);
+                UpdateDuel((float)step, direction, jumpPressed, rollPressed, cleavePressed);
+                timeRemaining -= step;
+            }
+
+            // The input edges belong to the first step, even if it is a respawn pause.
+            jumpPressed = false;
+            rollPressed = false;
+            cleavePressed = false;
+        }
+    }
+
+    private void UpdateDuel(float dt, int direction, bool jumpPressed, bool rollPressed, bool cleavePressed)
+    {
+        var observation = new EnemyObservation(Arena.VaelenX, Arena.KaelenX, Arena.VaelenFacesLeft,
+            !Arena.IsVaelenGrounded, Arena.CleavePhase, Arena.KaelenSwordPhase);
+        EnemyIntent intent = _kaelen.Update(dt, observation);
+        Arena.Update(dt, direction, jumpPressed, rollPressed, cleavePressed, intent);
+
+        if (Arena.VaelenHealth == 0)
+        {
+            Phase = RunPhase.Defeat;
+        }
+        else if (Arena.KaelenHealth == 0)
+        {
+            Phase = EncounterNumber == EncounterCount ? RunPhase.Victory : RunPhase.Respawning;
+            _respawnSeconds = Tuning.EncounterRespawnDelay;
+        }
+    }
+
+    private void StartEncounter(int number, int vaelenHealth)
+    {
+        EncounterNumber = number;
+        Arena = new Arena(Tuning.GetEnemyProfile(number), vaelenHealth);
+        _kaelen.BeginEncounter(number);
+        _respawnSeconds = 0;
+        Phase = RunPhase.Fighting;
+    }
+}

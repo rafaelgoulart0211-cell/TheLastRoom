@@ -1,0 +1,166 @@
+namespace TheLastRoom.Core;
+
+internal readonly record struct EnemyIntent(int MoveDirection, bool StartSword);
+
+internal readonly record struct EnemyObservation(float VaelenX, float KaelenX, bool VaelenFacesLeft,
+    bool VaelenAirborne, AttackPhase CleavePhase, AttackPhase SwordPhase);
+
+internal sealed class EnemyAI
+{
+    private enum Tactic { Approach, Space, Evade }
+
+    private readonly record struct CleaveMemory(float Distance, bool ApproachedBeforeTell);
+
+    private readonly Queue<CleaveMemory> _cleaveMemory = new();
+    private Tactic _tactic;
+    private int _encounterNumber = 1;
+    private float _reactionDelay;
+    private double _spacingElapsed;
+    private float _learnedSpacing;
+    private float? _lastVaelenX;
+    private bool _lastMoveApproachedKaelen;
+    private bool _approachedBeforeTell;
+    private AttackPhase _lastCleavePhase;
+    private bool _sawThreat;
+    private double _warningElapsed;
+    private int _evadeDirection;
+
+    internal int RememberedCleaveCount => _cleaveMemory.Count;
+
+    internal void BeginEncounter(int encounterNumber)
+    {
+        _encounterNumber = encounterNumber;
+        _reactionDelay = Tuning.GetEnemyProfile(encounterNumber).CleaveReactionDelay;
+        _learnedSpacing = 0f;
+        if (encounterNumber >= 2 && _cleaveMemory.Count > 0)
+        {
+            // Use only completed encounters to set the spacing at the start of this one.
+            float longestTell = _cleaveMemory.Max(memory => memory.Distance
+                + (memory.ApproachedBeforeTell ? Tuning.KaelenCleaveSpacingMargin : 0f));
+            _learnedSpacing = Math.Clamp(longestTell, Tuning.KaelenSwordReach, Tuning.CleaveReach)
+                + Tuning.KaelenCleaveSpacingMargin;
+            // In the final encounter, a short retreat can clear Cleave if Kaelen starts near its edge.
+            if (encounterNumber == Tuning.EncounterCount)
+                _learnedSpacing = MathF.Max(_learnedSpacing, Tuning.CleaveReach - Tuning.KaelenCleaveSpacingMargin);
+        }
+
+        ResetApproach();
+        _lastVaelenX = null;
+        _lastMoveApproachedKaelen = false;
+        _approachedBeforeTell = false;
+        _lastCleavePhase = AttackPhase.Ready;
+        _sawThreat = false;
+        _warningElapsed = 0;
+        _evadeDirection = 0;
+    }
+
+    internal EnemyIntent Update(float dt, EnemyObservation observation)
+    {
+        if (!float.IsFinite(dt) || dt <= 0f)
+            return default;
+
+        float offset = observation.VaelenX - observation.KaelenX;
+        float distance = MathF.Abs(offset);
+        int towardVaelen = Math.Sign(offset);
+        bool threatensKaelen = !observation.VaelenAirborne && distance <= Tuning.CleaveReach
+            && (observation.VaelenFacesLeft ? offset > 0f : offset < 0f);
+        ObserveCleave(dt, observation, distance, threatensKaelen);
+
+        if (observation.SwordPhase != AttackPhase.Ready)
+        {
+            ResetApproach();
+            return default;
+        }
+
+        if (_tactic == Tactic.Evade && observation.CleavePhase is AttackPhase.Ready or AttackPhase.Recovery)
+            _tactic = Tactic.Approach;
+
+        if (_encounterNumber >= 3 && _tactic != Tactic.Evade && threatensKaelen && _sawThreat
+            && observation.CleavePhase == AttackPhase.WindUp && _warningElapsed >= _reactionDelay)
+        {
+            _tactic = Tactic.Evade;
+            // In a corner, try to pass Vaelen if the wall leaves no room to clear the strike.
+            float retreatRoom = RoomToMove(observation.KaelenX, -towardVaelen);
+            _evadeDirection = retreatRoom > Tuning.CleaveReach - distance ? -towardVaelen : towardVaelen;
+        }
+
+        if (_tactic == Tactic.Evade)
+            return threatensKaelen ? new EnemyIntent(_evadeDirection, false) : default;
+
+        if (towardVaelen == 0)
+        {
+            int stepBehind = observation.VaelenFacesLeft ? 1 : -1;
+            if (RoomToMove(observation.KaelenX, stepBehind) <= 0f)
+                stepBehind = -stepBehind;
+            return new EnemyIntent(stepBehind, false);
+        }
+
+        if (_encounterNumber >= 3 && observation.CleavePhase == AttackPhase.Recovery)
+            _tactic = Tactic.Approach;
+
+        if (_tactic == Tactic.Space)
+        {
+            if (distance > _learnedSpacing && _spacingElapsed == 0)
+                return new EnemyIntent(towardVaelen, false);
+
+            _spacingElapsed += dt;
+            if (_spacingElapsed < Tuning.KaelenSpacingWait)
+            {
+                int away = -towardVaelen;
+                return distance < _learnedSpacing && RoomToMove(observation.KaelenX, away) > 0f
+                    ? new EnemyIntent(away, false) : default;
+            }
+
+            _tactic = Tactic.Approach;
+        }
+
+        if (distance > Tuning.KaelenSwordReach)
+            return new EnemyIntent(towardVaelen, false);
+
+        return new EnemyIntent(0, !observation.VaelenAirborne);
+    }
+
+    private void ObserveCleave(float dt, EnemyObservation observation, float distance, bool threatensKaelen)
+    {
+        if (observation.CleavePhase == AttackPhase.Ready && _lastVaelenX is float previousX
+            && previousX != observation.VaelenX)
+        {
+            _lastMoveApproachedKaelen = MathF.Abs(previousX - observation.KaelenX) > distance;
+        }
+        _lastVaelenX = observation.VaelenX;
+
+        if (observation.CleavePhase == AttackPhase.WindUp)
+        {
+            if (_lastCleavePhase != AttackPhase.WindUp)
+            {
+                _approachedBeforeTell = _lastMoveApproachedKaelen;
+                _lastMoveApproachedKaelen = false;
+                _sawThreat = false;
+                _warningElapsed = 0;
+            }
+
+            if (_sawThreat)
+            {
+                _warningElapsed += dt;
+            }
+            else if (threatensKaelen)
+            {
+                _sawThreat = true;
+                if (_cleaveMemory.Count == Tuning.KaelenCleaveMemoryCapacity)
+                    _cleaveMemory.Dequeue();
+                _cleaveMemory.Enqueue(new CleaveMemory(distance, _approachedBeforeTell));
+            }
+        }
+
+        _lastCleavePhase = observation.CleavePhase;
+    }
+
+    private void ResetApproach()
+    {
+        _tactic = _learnedSpacing > 0f ? Tactic.Space : Tactic.Approach;
+        _spacingElapsed = 0;
+    }
+
+    private static float RoomToMove(float kaelenX, int direction) => direction < 0
+        ? kaelenX - Tuning.ArenaLeft : Tuning.ArenaRight - kaelenX;
+}

@@ -23,10 +23,11 @@ public static class Tuning
     public const float VaelenRollSpeed = 160f;
     public const float VaelenRollDuration = 0.25f;
 
+    public const int VaelenMaxHealth = 100;
     public const int KaelenMaxHealth = 100;
 
-    // A valid Cleave takes Kaelen's full health in the opening encounter.
-    public const int CleaveDamage = KaelenMaxHealth;
+    // Cleave has constant damage as Kaelen's health grows across encounters.
+    public const int CleaveDamage = 100;
 
     // Provisional Cleave reach in canvas pixels and phase lengths in seconds.
     public const float CleaveReach = 36f;
@@ -34,5 +35,33 @@ public static class Tuning
     public const float CleaveActive = 0.10f;
     public const float CleaveRecovery = 0.30f;
 
+    // Provisional sword distances are in canvas pixels and phase lengths in seconds.
+    public const float KaelenSwordReach = 24f;
+    internal const float KaelenSwordVerticalReach = 12f;
+    internal const float KaelenSwordWindUp = 0.28f;
+    internal const float KaelenSwordActive = 0.10f;
+    internal const float KaelenSwordRecovery = 0.38f;
+
+    internal const int EncounterCount = 3;
+    internal const float EncounterRespawnDelay = 1.0f;
+    internal const float MaxSimulationStep = 1f / 120f;
+    internal const float MaxUpdateTime = 0.25f;
+    public const float FinalCleaveReactionDelay = 0.15f;
+    internal const int KaelenCleaveMemoryCapacity = 6;
+    internal const float KaelenCleaveSpacingMargin = 3f;
+    internal const float KaelenSpacingWait = 0.35f;
+
+    // Health, percent of Vaelen's maximum health per landed sword, speed and reaction delay.
+    internal static EnemyProfile GetEnemyProfile(int encounterNumber) => encounterNumber switch
+    {
+        1 => new(KaelenMaxHealth, 1, 54f, 1.0f),
+        2 => new(200, 12, 62f, 0.40f),
+        3 => new(300, 27, 100f, FinalCleaveReactionDelay),
+        _ => throw new ArgumentOutOfRangeException(nameof(encounterNumber))
+    };
+
     public static int KaelenStandingHeight => (int)MathF.Round(VaelenStandingHeight * KaelenHeightRatio);
 }
+
+internal readonly record struct EnemyProfile(
+    int MaxHealth, int SwordDamagePercent, float MoveSpeed, float CleaveReactionDelay);

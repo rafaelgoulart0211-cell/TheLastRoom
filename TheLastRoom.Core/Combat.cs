@@ -8,22 +8,43 @@ public enum AttackPhase
     Recovery
 }
 
-internal sealed class CleaveAttack
+internal sealed class CleaveAttack() : MeleeAttack(
+    Tuning.CleaveWindUp, Tuning.CleaveActive, Tuning.CleaveRecovery, Tuning.CleaveReach)
 {
-    private const double WindUpEnd = Tuning.CleaveWindUp;
-    private const double ActiveEnd = WindUpEnd + Tuning.CleaveActive;
-    private const double RecoveryEnd = ActiveEnd + Tuning.CleaveRecovery;
+}
 
-    private double _elapsed = RecoveryEnd;
+internal class MeleeAttack
+{
+    private readonly double _windUpEnd;
+    private readonly double _activeEnd;
+    private readonly double _recoveryEnd;
+    private readonly float _reach;
+    private double _elapsed;
     private bool _hit;
 
-    public AttackPhase Phase => _elapsed switch
+    internal MeleeAttack(float windUp, float active, float recovery, float reach)
     {
-        < WindUpEnd => AttackPhase.WindUp,
-        < ActiveEnd => AttackPhase.Active,
-        < RecoveryEnd => AttackPhase.Recovery,
-        _ => AttackPhase.Ready
-    };
+        _windUpEnd = windUp;
+        _activeEnd = _windUpEnd + active;
+        _recoveryEnd = _activeEnd + recovery;
+        _reach = reach;
+        _elapsed = _recoveryEnd;
+    }
+
+    public AttackPhase Phase
+    {
+        get
+        {
+            if (_elapsed < _windUpEnd)
+                return AttackPhase.WindUp;
+            if (_elapsed < _activeEnd)
+                return AttackPhase.Active;
+            if (_elapsed < _recoveryEnd)
+                return AttackPhase.Recovery;
+
+            return AttackPhase.Ready;
+        }
+    }
 
     public void Start()
     {
@@ -34,11 +55,11 @@ internal sealed class CleaveAttack
     public (float WalkSeconds, bool Hit) Advance(float seconds, float distanceAhead)
     {
         double previous = _elapsed;
-        _elapsed = Math.Min(previous + seconds, RecoveryEnd);
+        _elapsed = Math.Min(previous + seconds, _recoveryEnd);
 
         // Check the whole interval so an update that crosses the strike still resolves it.
-        bool hit = !_hit && previous < ActiveEnd && _elapsed >= WindUpEnd
-            && distanceAhead > 0f && distanceAhead <= Tuning.CleaveReach;
+        bool hit = !_hit && previous < _activeEnd && _elapsed >= _windUpEnd
+            && distanceAhead > 0f && distanceAhead <= _reach;
         _hit |= hit;
 
         return (seconds - (float)(_elapsed - previous), hit);

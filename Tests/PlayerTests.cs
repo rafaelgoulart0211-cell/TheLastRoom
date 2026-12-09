@@ -20,6 +20,7 @@ internal static class PlayerTests
             ("Ground roll resumes walking at 30, 60 and 120 updates per second", WalkAfterRoll),
             ("Ground roll stops at either arena boundary", RollAtArenaBoundaries),
             .. CombatTests.Cases,
+            .. EnemyAITests.Cases,
         ];
 
         int failures = 0;

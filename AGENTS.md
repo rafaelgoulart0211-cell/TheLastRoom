@@ -8,7 +8,9 @@ The player controls Vaelen, the Ashen King, and defends one Gothic throne room a
 - `TheLastRoom/` contains the MonoGame DesktopGL app. `Program.cs` starts it and `Game1.cs` handles keyboard input and rendering.
 - `TheLastRoom.Core/` contains game rules in plain C#. Keep gameplay values, including arena and timing values, in `TheLastRoom.Core/Tuning.cs`. Label additional, untested values as provisional.
 - `TheLastRoom/Content/Content.mgcb` lists runtime textures. Keep the original art under `TheLastRoom/Assets/`. Preserve rejected generations and their records for the submission archive when available.
-- Add the graphics-free gameplay test project to the solution when Kaelen's AI is implemented.
+- `TheLastRoom.Core/EnemyAI.cs` implements Kaelen as a model-based reflex agent. It uses current arena observations and a bounded history of earlier Cleave distances and preceding movement to choose actions.
+- `TheLastRoom.Core/RunSession.cs` owns the three encounters, respawns, outcomes and restart. `Arena.cs` resolves movement and hits inside an encounter.
+- `Tests/` contains the graphics-free movement, combat and AI checks. Run them with `dotnet test TheLastRoom.slnx`.
 
 ## Technical and design rules
 
