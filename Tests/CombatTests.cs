@@ -8,19 +8,20 @@ internal static class CombatTests
 
     internal static readonly (string Name, Action Run)[] Cases =
     [
-        ("Cleave damages Kaelen once when wind-up reaches the active window", CleaveHitsOnce),
+        ("The first valid Cleave takes Kaelen from full health to zero", CleaveDefeatsOnFirstHit),
+        ("Cleave reports one hit per swing and resets its hit check for the next swing", CleaveReportsOneHitPerSwing),
         ("Cleave misses Kaelen when he is behind Vaelen or out of reach", CleaveMisses),
         ("Cleave applies damage when an update crosses the whole active window", CleaveSurvivesLargeUpdate),
         ("Cleave recovery rejects movement and new actions until it ends", CleaveRecoveryLocksInput),
         ("Cleave can only start while grounded and outside a roll", CleaveRequiresGroundedIdle),
-        ("Repeated cleaves reduce Kaelen's health to zero and keep it there", CleaveClampsHealth),
+        ("Kaelen stays at zero health after defeat", KaelenStaysAtZeroHealth),
     ];
 
-    private static void CleaveHitsOnce()
+    private static void CleaveDefeatsOnFirstHit()
     {
         var arena = new Arena();
         ApproachKaelen(arena);
-        int healthAfterHit = Tuning.KaelenMaxHealth - Tuning.CleaveDamage;
+        ExpectHealth(arena, Tuning.KaelenMaxHealth, "Kaelen before the first swing");
 
         arena.Update(Tuning.CleaveWindUp / 2f, 0, cleavePressed: true);
         ExpectPhase(arena, AttackPhase.WindUp);
@@ -32,15 +33,28 @@ internal static class CombatTests
 
         arena.Update(Tuning.CleaveWindUp / 4f + Tuning.CleaveActive / 4f, 0);
         ExpectPhase(arena, AttackPhase.Active);
-        ExpectHealth(arena, healthAfterHit, "First active update");
+        ExpectHealth(arena, 0, "Kaelen after the first valid hit");
+    }
 
-        arena.Update(Tuning.CleaveActive / 2f, 0);
-        ExpectPhase(arena, AttackPhase.Active);
-        ExpectHealth(arena, healthAfterHit, "Another active update");
+    private static void CleaveReportsOneHitPerSwing()
+    {
+        var attack = new CleaveAttack();
+        float distanceAhead = Tuning.CleaveReach / 2f;
+        float firstActiveUpdate = Tuning.CleaveWindUp + Tuning.CleaveActive / 4f;
 
-        arena.Update(Tuning.CleaveActive / 4f + Tuning.CleaveRecovery / 4f, 0);
-        ExpectPhase(arena, AttackPhase.Recovery);
-        ExpectHealth(arena, healthAfterHit, "Recovery after the hit");
+        attack.Start();
+        var first = attack.Advance(firstActiveUpdate, distanceAhead);
+        Require(attack.Phase == AttackPhase.Active && first.Hit, "The first active update did not report a hit.");
+
+        var repeat = attack.Advance(Tuning.CleaveActive / 2f, distanceAhead);
+        Require(attack.Phase == AttackPhase.Active, "The repeat check must take place during the same active window.");
+        Require(!repeat.Hit, "A second update during the same active window reported another hit.");
+
+        attack.Advance(CleaveDuration(), distanceAhead);
+        Require(attack.Phase == AttackPhase.Ready, "The first swing did not finish before restarting Cleave.");
+        attack.Start();
+        var next = attack.Advance(firstActiveUpdate, distanceAhead);
+        Require(attack.Phase == AttackPhase.Active && next.Hit, "The next swing did not report its first hit.");
     }
 
     private static void CleaveMisses()
@@ -71,7 +85,7 @@ internal static class CombatTests
         arena.Update(CleaveDuration() + Step, 0, cleavePressed: true);
 
         ExpectPhase(arena, AttackPhase.Ready);
-        ExpectHealth(arena, Tuning.KaelenMaxHealth - Tuning.CleaveDamage, "One update across an entire swing");
+        ExpectHealth(arena, 0, "One update across an entire swing");
     }
 
     private static void CleaveRecoveryLocksInput()
@@ -90,7 +104,7 @@ internal static class CombatTests
         arena.Update(recoverySlice, 1, cleavePressed: true);
         ExpectPhase(arena, AttackPhase.Recovery);
         Require(arena.VaelenX == lockedX && arena.VaelenFacesLeft, "Movement or facing changed during Cleave recovery.");
-        ExpectHealth(arena, Tuning.KaelenMaxHealth - Tuning.CleaveDamage, "Inputs attempted during recovery");
+        ExpectHealth(arena, 0, "Inputs attempted during recovery");
 
         arena.Update(Tuning.CleaveRecovery, 0);
         ExpectPhase(arena, AttackPhase.Ready);
@@ -122,20 +136,17 @@ internal static class CombatTests
         ExpectHealth(rolling, Tuning.KaelenMaxHealth, "Cleave attempted during a roll");
     }
 
-    private static void CleaveClampsHealth()
+    private static void KaelenStaysAtZeroHealth()
     {
         var arena = new Arena();
         ApproachKaelen(arena);
-        int lethalSwings = (int)Math.Ceiling((double)Tuning.KaelenMaxHealth / Tuning.CleaveDamage);
-        int expectedHealth = Tuning.KaelenMaxHealth;
-        for (int swing = 1; swing <= lethalSwings + 1; swing++)
-        {
-            arena.Update(CleaveDuration() + Step, 0, cleavePressed: true);
-            expectedHealth = Math.Max(0, expectedHealth - Tuning.CleaveDamage);
-            ExpectHealth(arena, expectedHealth, $"After cleave {swing}");
-        }
+        arena.Update(CleaveDuration() + Step, 0, cleavePressed: true);
+        ExpectHealth(arena, 0, "After Kaelen's defeat");
 
-        ExpectHealth(arena, 0, "An additional swing after Kaelen reached zero health");
+        arena.Update(Step, 0);
+        ExpectHealth(arena, 0, "After an idle update following defeat");
+        arena.Update(CleaveDuration() + Step, 0, cleavePressed: true);
+        ExpectHealth(arena, 0, "After another swing following defeat");
     }
 
     private static void ApproachKaelen(Arena arena)

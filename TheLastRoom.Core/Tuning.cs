@@ -25,8 +25,10 @@ public static class Tuning
 
     public const int KaelenMaxHealth = 100;
 
-    // Provisional Cleave damage, forward reach in canvas pixels and phase lengths in seconds.
-    public const int CleaveDamage = 25;
+    // A valid Cleave takes Kaelen's full health in the opening encounter.
+    public const int CleaveDamage = KaelenMaxHealth;
+
+    // Provisional Cleave reach in canvas pixels and phase lengths in seconds.
     public const float CleaveReach = 36f;
     public const float CleaveWindUp = 0.20f;
     public const float CleaveActive = 0.10f;

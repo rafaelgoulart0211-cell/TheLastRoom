@@ -12,7 +12,7 @@ The player controls Vaelen, the Ashen King, and defends one Gothic throne room a
 
 ## Technical and design rules
 
-- Use C# and MonoGame DesktopGL on the .NET version declared by the projects. Render to a 320 × 180 target with point sampling and aim for at least 30 FPS on integrated graphics.
+- Use C# and MonoGame DesktopGL on the .NET version declared by the projects. Render to a 1280 × 720 target using a 320 × 180 gameplay coordinate grid. Fit the frame to the window at 16:9 and aim for at least 30 FPS on integrated graphics.
 - Keep MonoGame out of the game rules. Use elapsed seconds for movement, cooldowns and AI timing. Keep input, rendering and AI decisions distinct.
 - Use readable names, comments for gameplay decisions and the existing project structure. Keep each change scoped to its approved task and leave unrelated files alone. Explain any new dependency before adding it.
 - Keep the Gothic setting, characters and moves original. Use the supplied art and label placeholders. Keep sprite size and foot placement consistent and keep the hitboxes independent of sprite dimensions.
@@ -25,6 +25,6 @@ The player controls Vaelen, the Ashen King, and defends one Gothic throne room a
 - Inspect the project before editing and present the file-level plan for substantial changes. Work through approved stages in order. Report the build and test results, limitations, changed files and commit hash for each task.
 - Use one descriptive Git commit per completed coding prompt and preserve the genuine prompt history, including corrections and rejections. Never reconstruct missing prompts or test output. Keep any optional one-prompt comparison in a separate branch or folder.
 
-## Stage 1 art preparation
+## Runtime art preparation
 
-`ThroneRoom.png` is a centred 16:9 crop of `The Last Room Background.png` downsampled to 320 × 180 and sharpened at that size. `VaelenIdle.png` and `KaelenIdle.png` derive from `Boss.png` and `Hero.png`. The standing sprites were cropped, proportionally downsampled to 69 and 41 pixels tall, then sharpened with their alpha preserved. Both textures place the foot anchor at the centre of the bottom edge so mirroring preserves ground alignment. Use the original higher-resolution illustrations when preparing later animation frames.
+`ThroneRoom.png` is a centred 16:9 crop of `The Last Room Background.png` downsampled to 1280 × 720. `VaelenIdle.png` and `KaelenIdle.png` derive from `Boss.png` and `Hero.png`. The standing sprites were cropped and downsampled directly from their originals to 216 × 276 and 72 × 164. They occupy 69 and 41 gameplay pixels in height. Both textures place the foot anchor at the centre of the bottom edge so mirroring preserves ground alignment. Use the original higher-resolution illustrations when preparing later animation frames.

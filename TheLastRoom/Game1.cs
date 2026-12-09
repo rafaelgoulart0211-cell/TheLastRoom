@@ -8,7 +8,11 @@ namespace TheLastRoom;
 
 public class Game1 : Game
 {
-    private const int InitialWindowScale = 4;
+    private const int RenderScale = 4;
+    private const int RenderWidth = Tuning.CanvasWidth * RenderScale;
+    private const int RenderHeight = Tuning.CanvasHeight * RenderScale;
+
+    private static readonly Matrix CanvasToRender = Matrix.CreateScale(RenderScale, RenderScale, 1f);
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly Arena _arena = new();
@@ -24,8 +28,8 @@ public class Game1 : Game
     {
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = Tuning.CanvasWidth * InitialWindowScale,
-            PreferredBackBufferHeight = Tuning.CanvasHeight * InitialWindowScale
+            PreferredBackBufferWidth = RenderWidth,
+            PreferredBackBufferHeight = RenderHeight
         };
         Content.RootDirectory = "Content";
         Window.Title = "The Last Room";
@@ -35,7 +39,7 @@ public class Game1 : Game
     protected override void LoadContent()
     {
         _spriteBatch = new SpriteBatch(GraphicsDevice);
-        _canvas = new RenderTarget2D(GraphicsDevice, Tuning.CanvasWidth, Tuning.CanvasHeight);
+        _canvas = new RenderTarget2D(GraphicsDevice, RenderWidth, RenderHeight);
         _throneRoom = Content.Load<Texture2D>("Textures/ThroneRoom");
         _vaelen = Content.Load<Texture2D>("Textures/VaelenIdle");
         _kaelen = Content.Load<Texture2D>("Textures/KaelenIdle");
@@ -73,10 +77,13 @@ public class Game1 : Game
     {
         GraphicsDevice.SetRenderTarget(_canvas);
         GraphicsDevice.Clear(Color.Black);
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-        _spriteBatch.Draw(_throneRoom, Vector2.Zero, Color.White);
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CanvasToRender);
+        _spriteBatch.Draw(_throneRoom, new Rectangle(0, 0, Tuning.CanvasWidth, Tuning.CanvasHeight), Color.White);
         DrawCleaveCue();
-        DrawStandingSprite(_kaelen, _arena.KaelenX, Tuning.FloorY, Tuning.KaelenStandingHeight, SpriteEffects.None);
+        if (_arena.KaelenHealth > 0)
+        {
+            DrawStandingSprite(_kaelen, _arena.KaelenX, Tuning.FloorY, Tuning.KaelenStandingHeight, SpriteEffects.None);
+        }
         DrawStandingSprite(_vaelen, _arena.VaelenX, _arena.VaelenFeetY, Tuning.VaelenStandingHeight,
             _arena.VaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
         DrawKaelenHealth();
@@ -85,8 +92,10 @@ public class Game1 : Game
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(Color.Black);
         var backBuffer = GraphicsDevice.PresentationParameters;
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
-        _spriteBatch.Draw(_canvas, GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight), Color.White);
+        var destination = GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
+        bool wholePixelScale = destination.Width % RenderWidth == 0 && destination.Height % RenderHeight == 0;
+        _spriteBatch.Begin(samplerState: wholePixelScale ? SamplerState.PointClamp : SamplerState.LinearClamp);
+        _spriteBatch.Draw(_canvas, destination, Color.White);
         _spriteBatch.End();
 
         base.Draw(gameTime);
@@ -142,15 +151,9 @@ public class Game1 : Game
 
     private static Rectangle GetCanvasDestination(int backBufferWidth, int backBufferHeight)
     {
-        float scale = MathF.Min((float)backBufferWidth / Tuning.CanvasWidth,
-            (float)backBufferHeight / Tuning.CanvasHeight);
-        if (scale >= 1f)
-        {
-            scale = MathF.Floor(scale);
-        }
-
-        int width = Math.Max(1, (int)MathF.Round(Tuning.CanvasWidth * scale));
-        int height = Math.Max(1, (int)MathF.Round(Tuning.CanvasHeight * scale));
+        float scale = MathF.Min((float)backBufferWidth / RenderWidth, (float)backBufferHeight / RenderHeight);
+        int width = Math.Max(1, (int)MathF.Round(RenderWidth * scale));
+        int height = Math.Max(1, (int)MathF.Round(RenderHeight * scale));
         return new Rectangle((backBufferWidth - width) / 2, (backBufferHeight - height) / 2, width, height);
     }
 
