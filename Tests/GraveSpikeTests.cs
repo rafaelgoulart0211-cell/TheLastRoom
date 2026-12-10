@@ -108,6 +108,8 @@ internal static class GraveSpikeTests
         Arena arena = CreateUnlockedArena();
         float halfWidth = Tuning.GraveSpikeWidth / 2f;
         int startingHealth = arena.KaelenHealth;
+        // Start near the wall so the footprint clamps and Kaelen has time to move clear.
+        MoveKaelenTo(arena, Tuning.ArenaLeft + halfWidth / 2f);
         Cast(arena);
         float anchor = arena.GraveSpikeEffect.CentreX;
         RequireNear(Tuning.ArenaLeft + halfWidth, anchor, "Left-edge placement");

@@ -80,9 +80,9 @@ public static class Tuning
     public const float GraveSpikeEmergence = 0.30f;
     public const float GraveSpikeActive = 0.40f;
     public const float GraveSpikeFade = 0.30f;
-    public const int GraveSpikeDamage = 20;
-    public const float GraveSpikeWidth = 48f;
-    public const float GraveSpikeHeight = 16f;
+    public const int GraveSpikeDamage = 135;
+    public const float GraveSpikeWidth = 51f;
+    public const float GraveSpikeHeight = 17f;
     public const float GraveSpikeKaelenHalfWidth = 5f;
     public const float GraveSpikeRollDuration = 0.25f;
     public const float GraveSpikeJumpLead = 0.10f;

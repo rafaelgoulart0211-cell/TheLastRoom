@@ -12,7 +12,9 @@ internal sealed class GraveSpikeView(ContentManager content, Texture2D pixel)
     private const int FrameWidth = 208;
     private const int FrameHeight = 104;
     private const int FullEruptionFrame = 8;
-    private const float ArtworkScale = (float)Tuning.CanvasWidth / Tuning.MenuWidth;
+    private const int AtlasFootprintWidth = 192;
+    private const float ArtworkScale = Tuning.GraveSpikeWidth / AtlasFootprintWidth;
+    private const float CanvasPixelStep = (float)Tuning.CanvasWidth / Tuning.MenuWidth;
     private const float HudTextScale = 0.60f;
     private static readonly Vector2 GroundAnchor = new(104, 84);
     private static readonly Rectangle HudPanel = new(40, 630, 306, 66);
@@ -41,7 +43,7 @@ internal sealed class GraveSpikeView(ContentManager content, Texture2D pixel)
         };
         var source = new Rectangle(frame % AtlasColumns * FrameWidth, frame / AtlasColumns * FrameHeight,
             FrameWidth, FrameHeight);
-        var ground = new Vector2(MathF.Round(visual.CentreX / ArtworkScale) * ArtworkScale, Tuning.FloorY);
+        var ground = new Vector2(MathF.Round(visual.CentreX / CanvasPixelStep) * CanvasPixelStep, Tuning.FloorY);
         Color tint = visual.Phase == GraveSpikePhase.Disappearance ? Color.White * (1f - visual.Progress) : Color.White;
         batch.Draw(_effect, ground, source, tint, 0f, GroundAnchor, ArtworkScale, SpriteEffects.None, 0f);
     }
