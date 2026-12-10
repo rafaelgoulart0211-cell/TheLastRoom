@@ -22,8 +22,8 @@ public class Game1 : Game
     private SpriteBatch _spriteBatch;
     private RenderTarget2D _canvas;
     private Texture2D _throneRoom;
-    private Texture2D _vaelen;
-    private Texture2D _kaelen;
+    private FighterSprites _vaelen;
+    private FighterSprites _kaelen;
     private Texture2D _pixel;
     private MainMenuView _menuView;
     private KeyboardState _previousKeyboard;
@@ -51,8 +51,8 @@ public class Game1 : Game
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _canvas = new RenderTarget2D(GraphicsDevice, RenderWidth, RenderHeight);
         _throneRoom = Content.Load<Texture2D>("Textures/ThroneRoom");
-        _vaelen = Content.Load<Texture2D>("Textures/VaelenIdle");
-        _kaelen = Content.Load<Texture2D>("Textures/KaelenIdle");
+        _vaelen = LoadFighterSprites("Vaelen", "Cleave", Tuning.VaelenAnimationFootY, Tuning.VaelenStandingHeight);
+        _kaelen = LoadFighterSprites("Kaelen", "Sword", Tuning.KaelenAnimationFootY, Tuning.KaelenStandingHeight);
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
         _menuView = new MainMenuView(Content, _pixel);
@@ -193,14 +193,17 @@ public class Game1 : Game
         {
             DrawMeleeCue(arena.KaelenSwordPhase, arena.KaelenX, arena.KaelenFacesLeft, Tuning.KaelenSwordReach,
                 new Color(194, 224, 252));
-            DrawStandingSprite(_kaelen, arena.KaelenX, Tuning.FloorY, Tuning.KaelenStandingHeight,
-                arena.KaelenFacesLeft ? SpriteEffects.FlipHorizontally : SpriteEffects.None);
         }
-        if (arena.VaelenHealth > 0)
-        {
-            DrawStandingSprite(_vaelen, arena.VaelenX, arena.VaelenFeetY, Tuning.VaelenStandingHeight,
-                arena.VaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
-        }
+
+        AnimationFrame kaelenFrame = SpriteAnimation.ForKaelen(arena);
+        bool kaelenFacesLeft = kaelenFrame.Pose == AnimationPose.Dodge ? arena.KaelenRollFacesLeft : arena.KaelenFacesLeft;
+        DrawFighter(_kaelen, kaelenFrame, arena.KaelenX, arena.KaelenFeetY,
+            kaelenFacesLeft ? SpriteEffects.FlipHorizontally : SpriteEffects.None);
+
+        AnimationFrame vaelenFrame = SpriteAnimation.ForVaelen(arena);
+        bool vaelenFacesLeft = vaelenFrame.Pose == AnimationPose.Dodge ? arena.VaelenRollFacesLeft : arena.VaelenFacesLeft;
+        DrawFighter(_vaelen, vaelenFrame, arena.VaelenX, arena.VaelenFeetY,
+            vaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
 
         DrawHealthBar(HudMargin, arena.VaelenHealth, Tuning.VaelenMaxHealth, new Color(182, 63, 72));
         DrawHealthBar(Tuning.CanvasWidth - HealthBarWidth - HudMargin,
@@ -268,6 +271,43 @@ public class Game1 : Game
             x += markerSize + gap;
         }
     }
+
+    private FighterSprites LoadFighterSprites(string fighter, string strike, int footY, int standingHeight) => new(
+        Content.Load<Texture2D>($"Textures/{fighter}Idle"),
+        Content.Load<Texture2D>($"Textures/{fighter}{strike}"),
+        Content.Load<Texture2D>($"Textures/{fighter}Jump"),
+        Content.Load<Texture2D>($"Textures/{fighter}Roll"),
+        footY, standingHeight);
+
+    private void DrawFighter(FighterSprites sprites, AnimationFrame frame, float feetX, float feetY, SpriteEffects effects)
+    {
+        switch (frame.Pose)
+        {
+            case AnimationPose.Defeated:
+                return;
+            case AnimationPose.Standing:
+                DrawStandingSprite(sprites.Standing, feetX, feetY, sprites.StandingHeight, effects);
+                return;
+        }
+
+        Texture2D texture = frame.Pose switch
+        {
+            AnimationPose.Strike => sprites.Strike,
+            AnimationPose.Jump => sprites.Jump,
+            AnimationPose.Dodge => sprites.Roll,
+            _ => throw new ArgumentOutOfRangeException(nameof(frame))
+        };
+        int width = texture.Width / Tuning.AnimationColumns;
+        int height = texture.Height / Tuning.AnimationRows;
+        var source = new Rectangle(frame.Index % Tuning.AnimationColumns * width,
+            frame.Index / Tuning.AnimationColumns * height, width, height);
+        var anchor = new Vector2(width / 2f, sprites.FootY);
+        var feet = new Vector2(MathF.Round(feetX), MathF.Round(feetY));
+        _spriteBatch.Draw(texture, feet, source, Color.White, 0f, anchor, 1f / RenderScale, effects, 0f);
+    }
+
+    private sealed record FighterSprites(Texture2D Standing, Texture2D Strike, Texture2D Jump, Texture2D Roll,
+        int FootY, int StandingHeight);
 
     private void DrawStandingSprite(Texture2D texture, float feetX, float feetY, int height, SpriteEffects effects)
     {

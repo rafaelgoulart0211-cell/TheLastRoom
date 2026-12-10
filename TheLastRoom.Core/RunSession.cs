@@ -45,6 +45,7 @@ public sealed class RunSession
             if (Phase == RunPhase.Respawning)
             {
                 double pause = Math.Min(timeRemaining, _respawnSeconds);
+                Arena.AdvanceFinishingAnimation((float)pause);
                 _respawnSeconds -= pause;
                 timeRemaining -= pause;
                 if (_respawnSeconds == 0)
@@ -66,12 +67,16 @@ public sealed class RunSession
             rollPressed = false;
             cleavePressed = false;
         }
+
+        if (timeRemaining > 0)
+            Arena.AdvanceFinishingAnimation((float)timeRemaining);
     }
 
     private void UpdateDuel(float dt, int direction, bool jumpPressed, bool rollPressed, bool cleavePressed)
     {
         var observation = new EnemyObservation(Arena.VaelenX, Arena.KaelenX, Arena.VaelenFacesLeft,
-            !Arena.IsVaelenGrounded, Arena.CleavePhase, Arena.KaelenSwordPhase);
+            !Arena.IsVaelenGrounded, Arena.CleavePhase, Arena.KaelenSwordPhase,
+            !Arena.IsKaelenGrounded, Arena.IsKaelenRolling);
         EnemyIntent intent = _kaelen.Update(dt, observation);
         Arena.Update(dt, direction, jumpPressed, rollPressed, cleavePressed, intent);
 

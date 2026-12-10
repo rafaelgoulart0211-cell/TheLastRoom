@@ -7,18 +7,38 @@ public sealed class Arena
         Tuning.KaelenSwordWindUp, Tuning.KaelenSwordActive, Tuning.KaelenSwordRecovery, Tuning.KaelenSwordReach);
     private readonly EnemyProfile _enemyProfile;
     private float _vaelenVerticalSpeed;
+    private float _kaelenVerticalSpeed;
     private double _rollTimeRemaining;
     private int _rollDirection;
+    private double _kaelenRollDuration;
+    private int _kaelenRollDirection;
+    private float _vaelenLandingTimeRemaining;
+    private float _kaelenLandingTimeRemaining;
 
     public float VaelenX { get; private set; } = Tuning.VaelenSpawnX;
     public float KaelenX { get; private set; } = Tuning.KaelenSpawnX;
     public float VaelenFeetY { get; private set; } = Tuning.FloorY;
+    public float KaelenFeetY { get; private set; } = Tuning.FloorY;
+    public float VaelenVerticalSpeed => _vaelenVerticalSpeed;
+    public float KaelenVerticalSpeed => _kaelenVerticalSpeed;
     public bool VaelenFacesLeft { get; private set; } = true;
     public bool KaelenFacesLeft { get; private set; }
     public bool IsVaelenGrounded => VaelenFeetY == Tuning.FloorY && _vaelenVerticalSpeed == 0f;
+    public bool IsKaelenGrounded => KaelenFeetY == Tuning.FloorY && _kaelenVerticalSpeed == 0f;
     public bool IsVaelenRolling => _rollTimeRemaining > 0;
+    public bool IsKaelenRolling => KaelenHealth > 0 && _kaelenRollDuration > 0 && _cleave.SecondsUntilRecovery > 0;
+    public bool VaelenRollFacesLeft => _rollDirection < 0;
+    public bool KaelenRollFacesLeft => _kaelenRollDirection < 0;
+    public float VaelenRollProgress => MotionProgress(Tuning.VaelenRollDuration, _rollTimeRemaining);
+    public float KaelenRollProgress => MotionProgress(_kaelenRollDuration, _cleave.SecondsUntilRecovery);
+    public bool IsVaelenLanding => _vaelenLandingTimeRemaining > 0f;
+    public bool IsKaelenLanding => _kaelenLandingTimeRemaining > 0f;
+    public float VaelenLandingProgress => MotionProgress(Tuning.JumpLandingDuration, _vaelenLandingTimeRemaining);
+    public float KaelenLandingProgress => MotionProgress(Tuning.JumpLandingDuration, _kaelenLandingTimeRemaining);
     public AttackPhase CleavePhase => _cleave.Phase;
     public AttackPhase KaelenSwordPhase => KaelenHealth > 0 ? _kaelenSword.Phase : AttackPhase.Ready;
+    public float CleavePhaseProgress => _cleave.PhaseProgress;
+    public float KaelenSwordPhaseProgress => _kaelenSword.PhaseProgress;
     public int VaelenHealth { get; private set; }
     public int KaelenMaxHealth => _enemyProfile.MaxHealth;
     public int KaelenHealth { get; private set; }
@@ -40,11 +60,26 @@ public sealed class Arena
         Update(dt, direction, jumpPressed, rollPressed, cleavePressed, default);
     }
 
+    internal void AdvanceFinishingAnimation(float dt)
+    {
+        if (!float.IsFinite(dt) || dt <= 0f)
+            return;
+
+        // After the duel ends, the survivor can finish a committed strike without moving or hitting again.
+        if (VaelenHealth > 0 && CleavePhase != AttackPhase.Ready)
+            _cleave.Advance(dt, distanceAhead: 0f);
+        if (KaelenSwordPhase != AttackPhase.Ready)
+            _kaelenSword.Advance(dt, distanceAhead: 0f);
+    }
+
     internal void Update(float dt, int direction, bool jumpPressed, bool rollPressed, bool cleavePressed,
         EnemyIntent enemyIntent)
     {
         if (!float.IsFinite(dt) || dt <= 0f || VaelenHealth == 0)
             return;
+
+        _vaelenLandingTimeRemaining = Math.Max(0f, _vaelenLandingTimeRemaining - dt);
+        _kaelenLandingTimeRemaining = Math.Max(0f, _kaelenLandingTimeRemaining - dt);
 
         int movementDirection = Math.Clamp(direction, -1, 1);
         if (IsVaelenGrounded && !IsVaelenRolling && CleavePhase == AttackPhase.Ready)
@@ -52,6 +87,7 @@ public sealed class Arena
             if (jumpPressed)
             {
                 _vaelenVerticalSpeed = -Tuning.VaelenJumpSpeed;
+                _vaelenLandingTimeRemaining = 0f;
             }
             else if (rollPressed)
             {
@@ -61,25 +97,14 @@ public sealed class Arena
             }
             else if (cleavePressed)
             {
+                _kaelenRollDuration = 0d;
                 _cleave.Start();
             }
         }
 
         int kaelenDirection = Math.Clamp(enemyIntent.MoveDirection, -1, 1);
         if (KaelenHealth > 0 && KaelenSwordPhase == AttackPhase.Ready)
-        {
-            if (enemyIntent.StartSword)
-            {
-                if (VaelenX != KaelenX)
-                    KaelenFacesLeft = VaelenX < KaelenX;
-
-                _kaelenSword.Start();
-            }
-            else
-            {
-                MoveKaelen(kaelenDirection, dt);
-            }
-        }
+            AdvanceKaelen(kaelenDirection, dt, enemyIntent);
 
         AdvanceVaelen(movementDirection, dt);
         // A lethal Cleave stops the sword from landing in the same update.
@@ -110,7 +135,47 @@ public sealed class Arena
 
         MoveVaelen(movementDirection, Tuning.VaelenMoveSpeed, dt - (float)rollSeconds);
         if (!IsVaelenGrounded)
-            UpdateJump(dt);
+        {
+            (VaelenFeetY, _vaelenVerticalSpeed) = IntegrateJump(VaelenFeetY, _vaelenVerticalSpeed, dt);
+            if (IsVaelenGrounded)
+                _vaelenLandingTimeRemaining = Tuning.JumpLandingDuration;
+        }
+    }
+
+    private void AdvanceKaelen(int direction, float dt, EnemyIntent intent)
+    {
+        if (IsKaelenGrounded && !IsKaelenRolling)
+        {
+            if (intent.StartJump)
+            {
+                _kaelenVerticalSpeed = -Tuning.KaelenJumpSpeed;
+                _kaelenLandingTimeRemaining = 0f;
+            }
+            else if (intent.StartRoll && direction != 0 && _cleave.SecondsUntilRecovery > 0)
+            {
+                _kaelenRollDirection = direction;
+                _kaelenRollDuration = _cleave.SecondsUntilRecovery;
+            }
+            else if (intent.StartSword)
+            {
+                if (VaelenX != KaelenX)
+                    KaelenFacesLeft = VaelenX < KaelenX;
+
+                _kaelenSword.Start();
+                return;
+            }
+        }
+
+        // The committed roll uses the old evade movement, including stopping after clearing the swing.
+        if (!IsKaelenRolling || direction == _kaelenRollDirection)
+            MoveKaelen(direction, dt);
+
+        if (!IsKaelenGrounded)
+        {
+            (KaelenFeetY, _kaelenVerticalSpeed) = IntegrateJump(KaelenFeetY, _kaelenVerticalSpeed, dt);
+            if (IsKaelenGrounded)
+                _kaelenLandingTimeRemaining = Tuning.JumpLandingDuration;
+        }
     }
 
     private void AdvanceKaelenSword(int kaelenDirection, float dt)
@@ -152,18 +217,16 @@ public sealed class Arena
     private static float NextPosition(float x, int direction, float speed, float dt) =>
         Math.Clamp(x + direction * speed * dt, Tuning.ArenaLeft, Tuning.ArenaRight);
 
-    private void UpdateJump(float dt)
+    private static float MotionProgress(double duration, double remaining) =>
+        duration > 0 ? Math.Clamp((float)(1 - remaining / duration), 0f, 1f) : 0f;
+
+    private static (float FeetY, float Speed) IntegrateJump(float feetY, float speed, float dt)
     {
         // Integrate constant gravity over the whole tick to preserve the jump across update rates.
-        float nextY = VaelenFeetY + dt * (_vaelenVerticalSpeed + 0.5f * Tuning.Gravity * dt);
+        float nextY = feetY + dt * (speed + 0.5f * Tuning.Gravity * dt);
         if (nextY >= Tuning.FloorY)
-        {
-            VaelenFeetY = Tuning.FloorY;
-            _vaelenVerticalSpeed = 0f;
-            return;
-        }
+            return (Tuning.FloorY, 0f);
 
-        VaelenFeetY = nextY;
-        _vaelenVerticalSpeed += Tuning.Gravity * dt;
+        return (nextY, speed + Tuning.Gravity * dt);
     }
 }

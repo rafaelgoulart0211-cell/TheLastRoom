@@ -1,9 +1,11 @@
 namespace TheLastRoom.Core;
 
-internal readonly record struct EnemyIntent(int MoveDirection, bool StartSword);
+internal readonly record struct EnemyIntent(int MoveDirection, bool StartSword,
+    bool StartJump = false, bool StartRoll = false);
 
 internal readonly record struct EnemyObservation(float VaelenX, float KaelenX, bool VaelenFacesLeft,
-    bool VaelenAirborne, AttackPhase CleavePhase, AttackPhase SwordPhase);
+    bool VaelenAirborne, AttackPhase CleavePhase, AttackPhase SwordPhase,
+    bool KaelenAirborne = false, bool KaelenRolling = false);
 
 internal sealed class EnemyAI
 {
@@ -76,12 +78,15 @@ internal sealed class EnemyAI
             _tactic = Tactic.Approach;
 
         if (_encounterNumber >= 3 && _tactic != Tactic.Evade && threatensKaelen && _sawThreat
-            && observation.CleavePhase == AttackPhase.WindUp && _warningElapsed >= _reactionDelay)
+            && observation.CleavePhase == AttackPhase.WindUp && _warningElapsed >= _reactionDelay
+            && !observation.KaelenAirborne && !observation.KaelenRolling)
         {
             _tactic = Tactic.Evade;
-            // In a corner, try to pass Vaelen if the wall leaves no room to clear the strike.
+            // Keep the learned retreat and corner pass-through routes, with a single action per tell.
             float retreatRoom = RoomToMove(observation.KaelenX, -towardVaelen);
-            _evadeDirection = retreatRoom > Tuning.CleaveReach - distance ? -towardVaelen : towardVaelen;
+            bool canRetreat = retreatRoom > Tuning.CleaveReach - distance;
+            _evadeDirection = canRetreat ? -towardVaelen : towardVaelen;
+            return new EnemyIntent(_evadeDirection, false, StartJump: !canRetreat, StartRoll: canRetreat);
         }
 
         if (_tactic == Tactic.Evade)
@@ -117,7 +122,8 @@ internal sealed class EnemyAI
         if (distance > Tuning.KaelenSwordReach)
             return new EnemyIntent(towardVaelen, false);
 
-        return new EnemyIntent(0, !observation.VaelenAirborne);
+        return new EnemyIntent(0,
+            !observation.VaelenAirborne && !observation.KaelenAirborne && !observation.KaelenRolling);
     }
 
     private void ObserveCleave(float dt, EnemyObservation observation, float distance, bool threatensKaelen)

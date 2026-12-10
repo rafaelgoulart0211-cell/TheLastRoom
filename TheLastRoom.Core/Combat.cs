@@ -46,6 +46,23 @@ internal class MeleeAttack
         }
     }
 
+    public float PhaseProgress
+    {
+        get
+        {
+            if (_elapsed < _windUpEnd)
+                return (float)(_elapsed / _windUpEnd);
+            if (_elapsed < _activeEnd)
+                return (float)((_elapsed - _windUpEnd) / (_activeEnd - _windUpEnd));
+            if (_elapsed < _recoveryEnd)
+                return (float)((_elapsed - _activeEnd) / (_recoveryEnd - _activeEnd));
+
+            return 1f;
+        }
+    }
+
+    internal double SecondsUntilRecovery => Math.Max(0d, _activeEnd - _elapsed);
+
     public void Start()
     {
         _elapsed = 0;

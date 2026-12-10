@@ -30,6 +30,48 @@
 /processorParam:PremultiplyAlpha=True
 /build:Textures/KaelenIdle.png
 
+#begin Textures/VaelenCleave.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/VaelenCleave.png
+
+#begin Textures/VaelenJump.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/VaelenJump.png
+
+#begin Textures/VaelenRoll.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/VaelenRoll.png
+
+#begin Textures/KaelenSword.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/KaelenSword.png
+
+#begin Textures/KaelenJump.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/KaelenJump.png
+
+#begin Textures/KaelenRoll.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/KaelenRoll.png
+
 #begin Textures/MainMenu.png
 /importer:TextureImporter
 /processor:TextureProcessor

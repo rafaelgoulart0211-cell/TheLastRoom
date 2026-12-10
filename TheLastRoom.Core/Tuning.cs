@@ -39,6 +39,20 @@ public static class Tuning
     public const float Gravity = 1200f;
     public const float VaelenRollSpeed = 160f;
     public const float VaelenRollDuration = 0.25f;
+    public const float KaelenJumpSpeed = VaelenJumpSpeed;
+    public const float JumpLandingDuration = 0.08f;
+
+    // Atlases contain twelve frames, in row order, on the 720p render grid.
+    public const int AnimationColumns = 4;
+    public const int AnimationRows = 3;
+    public const int VaelenAnimationFootY = 340;
+    public const int KaelenAnimationFootY = 224;
+    internal const int StrikeFirstActiveFrame = 6;
+    internal const int StrikeLastActiveFrame = 7;
+    internal const int VaelenJumpApexFrame = 7;
+    internal const int VaelenJumpLandingFrame = 10;
+    internal const int KaelenJumpApexFrame = 7;
+    internal const int KaelenJumpLandingFrame = 10;
 
     public const int VaelenMaxHealth = 100;
     public const int KaelenMaxHealth = 100;
