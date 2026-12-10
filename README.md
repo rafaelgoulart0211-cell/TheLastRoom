@@ -42,4 +42,4 @@ The original generated title screen is archived in `Assets_generated/`. A derive
 
 In the final encounter, Kaelen rolls away from a recognised Cleave if he has room. Near a wall he can instead jump towards Vaelen. Cleave can still hit him in the air.
 
-Grave Spike locks onto Kaelen’s ground position when cast and keeps its 51 × 17 canvas-pixel area inside the arena. The warning and rising crystals precede the damage. A full eruption can deal 135 HP once per cast, and the cooldown is four seconds. Kaelen can run or roll out of it and can clear the crystals with a timed jump. Availability resets with a fresh run. The original effect GIF and three PNGs are archived in `Assets_generated/`.
+Grave Spike locks onto Kaelen’s ground position when cast and keeps its 51 × 17 canvas-pixel area inside the arena. The warning and rising crystals precede the damage. A full eruption can deal 135 HP once per cast, and the cooldown is 2.25 seconds. Kaelen can run or roll out of it and can clear the crystals with a timed jump. Availability resets with a fresh run. The original effect GIF and three PNGs are archived in `Assets_generated/`.

@@ -75,7 +75,7 @@ public static class Tuning
 
     // Provisional Grave Spike timings, damage and arena geometry in gameplay pixels.
     public const int GraveSpikeUnlockEncounter = 2;
-    public const float GraveSpikeCooldown = 4f;
+    public const float GraveSpikeCooldown = 2.25f;
     public const float GraveSpikeWarning = 0.60f;
     public const float GraveSpikeEmergence = 0.30f;
     public const float GraveSpikeActive = 0.40f;
