@@ -29,13 +29,14 @@ dotnet test TheLastRoom.slnx
 | Arena | Space | Jump |
 | Arena | Either Shift | Dodge |
 | Arena | J | Cleave |
-| Arena result | R | Restart the run |
+| Arena result | Back to Title, Enter or Escape | Return to the title |
+| Arena result | R | Restart the run directly |
 | Arena | Escape | Exit the game |
 
-Start begins a fresh run. Options includes a fullscreen/windowed toggle for the current session and the controls reference. Exit closes the application.
+Start begins a fresh run. Vaelen starts each encounter at full health. Options includes a fullscreen/windowed toggle for the current session and the controls reference. Exit closes the application.
 
 ## Artwork and feedback
 
-The original generated title screen is archived in `Assets_generated/`. A derived 720p title texture and a local patch soften Start’s baked glow when focus moves to another button. The Options text uses DejaVu Serif, with its licence in `TheLastRoom/Content/Fonts/`. The six action atlases come from the supplied strike, jump, and dodge GIFs. The original GIFs and the two unused running references are in `Assets_generated/`. The standing art covers idle and ordinary movement, and the geometric combat cues still indicate wind-up and active reach.
+The original generated title screen is archived in `Assets_generated/`. A derived 720p title texture and a local patch soften Start’s baked glow when focus moves to another button. The Options text uses DejaVu Serif, with its licence in `TheLastRoom/Content/Fonts/`. The six action atlases come from the supplied strike, jump, and dodge GIFs. The original GIFs and the two unused running references are in `Assets_generated/`. The standing art covers idle and ordinary movement, and Kaelen’s geometric combat cue still indicates his wind-up and active reach.
 
 In the final encounter, Kaelen rolls away from a recognised Cleave if he has room. Near a wall he can instead jump towards Vaelen. Cleave can still hit him in the air.

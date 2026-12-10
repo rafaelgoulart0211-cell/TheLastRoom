@@ -8,6 +8,7 @@ namespace TheLastRoom;
 
 public class Game1 : Game
 {
+    private const string WindowName = "The Last Room";
     private const int RenderWidth = Tuning.MenuWidth;
     private const int RenderHeight = Tuning.MenuHeight;
     private const int RenderScale = RenderWidth / Tuning.CanvasWidth;
@@ -26,6 +27,8 @@ public class Game1 : Game
     private FighterSprites _kaelen;
     private Texture2D _pixel;
     private MainMenuView _menuView;
+    private ResultScreenView _resultView;
+    private bool _resultButtonHovered;
     private KeyboardState _previousKeyboard;
     private MouseState _previousMouse;
     private bool _menuInputPrimed;
@@ -41,7 +44,7 @@ public class Game1 : Game
             HardwareModeSwitch = false
         };
         Content.RootDirectory = "Content";
-        Window.Title = "The Last Room";
+        Window.Title = WindowName;
         Window.AllowUserResizing = true;
         IsMouseVisible = true;
     }
@@ -56,6 +59,7 @@ public class Game1 : Game
         _pixel = new Texture2D(GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
         _menuView = new MainMenuView(Content, _pixel);
+        _resultView = new ResultScreenView(Content, _pixel);
     }
 
     protected override void Update(GameTime gameTime)
@@ -74,26 +78,74 @@ public class Game1 : Game
             return;
         }
 
-        if (keyboard.IsKeyDown(Keys.Escape))
+        float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        if (_run.Phase is RunPhase.Victory or RunPhase.Defeat)
+        {
+            UpdateResult(keyboard, dt);
+        }
+        else if (keyboard.IsKeyDown(Keys.Escape))
         {
             Exit();
             return;
         }
+        else
+        {
+            UpdateFight(keyboard, dt);
+        }
 
+        _previousKeyboard = keyboard;
+        if (_menu.Screen == MenuScreen.Playing)
+            UpdateWindowTitle();
+        base.Update(gameTime);
+    }
+
+    private void UpdateFight(KeyboardState keyboard, float dt)
+    {
         bool left = keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.Left);
         bool right = keyboard.IsKeyDown(Keys.D) || keyboard.IsKeyDown(Keys.Right);
         int direction = (right ? 1 : 0) - (left ? 1 : 0);
         bool jumpPressed = WasJustPressed(keyboard, Keys.Space);
         bool rollPressed = WasJustPressed(keyboard, Keys.LeftShift) || WasJustPressed(keyboard, Keys.RightShift);
         bool cleavePressed = WasJustPressed(keyboard, Keys.J);
-        if (WasJustPressed(keyboard, Keys.R) && (_run.Phase is RunPhase.Victory or RunPhase.Defeat))
-            _run.Restart();
-        else
-            _run.Update((float)gameTime.ElapsedGameTime.TotalSeconds, direction, jumpPressed, rollPressed, cleavePressed);
+        _run.Update(dt, direction, jumpPressed, rollPressed, cleavePressed);
+    }
 
-        _previousKeyboard = keyboard;
+    private void UpdateResult(KeyboardState keyboard, float dt)
+    {
+        MouseState mouse = Mouse.GetState(Window);
+        bool wasReady = _run.IsResultReady;
+        if (!wasReady)
+            _run.Update(dt, 0);
+        if (_run.IsResultReady && !IsMouseVisible)
+            IsMouseVisible = true;
+
+        _resultButtonHovered = false;
+        // Sample inputs during recovery and accept them only after the result has been shown.
+        if (wasReady && IsActive)
+        {
+            _resultButtonHovered = GetPointerOnCanvas(mouse) is MenuPoint point
+                && ResultScreenView.BackButtonBounds.Contains(point.X, point.Y);
+            if (WasJustPressed(keyboard, Keys.Enter) || WasJustPressed(keyboard, Keys.Escape)
+                || (_resultButtonHovered && WasJustClicked(mouse)))
+            {
+                _menu.ReturnFromGame();
+                Window.Title = WindowName;
+            }
+            else if (WasJustPressed(keyboard, Keys.R))
+            {
+                StartRun();
+            }
+        }
+
+        _previousMouse = mouse;
+    }
+
+    private void StartRun()
+    {
+        _run.Restart();
+        _resultButtonHovered = false;
+        IsMouseVisible = false;
         UpdateWindowTitle();
-        base.Update(gameTime);
     }
 
     private bool WasJustPressed(KeyboardState keyboard, Keys key)
@@ -107,23 +159,12 @@ public class Game1 : Game
         bool down = WasJustPressed(keyboard, Keys.Down) || WasJustPressed(keyboard, Keys.S);
         int navigation = (down ? 1 : 0) - (up ? 1 : 0);
         bool moved = mouse.Position != _previousMouse.Position;
-        bool clicked = mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released;
-
-        Rectangle client = Window.ClientBounds;
-        var backBuffer = GraphicsDevice.PresentationParameters;
-        Rectangle destination = GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
-        var viewport = new MenuBounds(destination.X, destination.Y, destination.Width, destination.Height);
-        MenuPoint? pointer = MainMenu.TryMapPointer(mouse.X, mouse.Y, client.Width, client.Height,
-            backBuffer.BackBufferWidth, backBuffer.BackBufferHeight, viewport, out var mapped) ? mapped : null;
-
         MenuAction action = _menu.Update(navigation, WasJustPressed(keyboard, Keys.Enter),
-            WasJustPressed(keyboard, Keys.Escape), pointer, moved, clicked);
+            WasJustPressed(keyboard, Keys.Escape), GetPointerOnCanvas(mouse), moved, WasJustClicked(mouse));
         switch (action)
         {
             case MenuAction.Start:
-                _run.Restart();
-                IsMouseVisible = false;
-                UpdateWindowTitle();
+                StartRun();
                 break;
             case MenuAction.ToggleFullscreen:
                 ToggleDisplayMode();
@@ -132,6 +173,19 @@ public class Game1 : Game
                 Exit();
                 break;
         }
+    }
+
+    private bool WasJustClicked(MouseState mouse) => mouse.LeftButton == ButtonState.Pressed
+        && _previousMouse.LeftButton == ButtonState.Released;
+
+    private MenuPoint? GetPointerOnCanvas(MouseState mouse)
+    {
+        Rectangle client = Window.ClientBounds;
+        var backBuffer = GraphicsDevice.PresentationParameters;
+        Rectangle destination = GetCanvasDestination(backBuffer.BackBufferWidth, backBuffer.BackBufferHeight);
+        var viewport = new MenuBounds(destination.X, destination.Y, destination.Width, destination.Height);
+        return MainMenu.TryMapPointer(mouse.X, mouse.Y, client.Width, client.Height,
+            backBuffer.BackBufferWidth, backBuffer.BackBufferHeight, viewport, out var mapped) ? mapped : null;
     }
 
     private void ToggleDisplayMode()
@@ -156,15 +210,20 @@ public class Game1 : Game
     {
         GraphicsDevice.SetRenderTarget(_canvas);
         GraphicsDevice.Clear(Color.Black);
-        if (_menu.Screen == MenuScreen.Playing)
-        {
-            _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CanvasToRender);
-            DrawArena();
-        }
-        else
+        if (_menu.Screen != MenuScreen.Playing)
         {
             _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
             _menuView.Draw(_spriteBatch, _menu, _graphics.IsFullScreen);
+        }
+        else if (_run.IsResultReady)
+        {
+            _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+            _resultView.Draw(_spriteBatch, _throneRoom, _run.Phase, _resultButtonHovered);
+        }
+        else
+        {
+            _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CanvasToRender);
+            DrawArena();
         }
         _spriteBatch.End();
 
@@ -184,11 +243,6 @@ public class Game1 : Game
     {
         _spriteBatch.Draw(_throneRoom, new Rectangle(0, 0, Tuning.CanvasWidth, Tuning.CanvasHeight), Color.White);
         Arena arena = _run.Arena;
-        if (arena.VaelenHealth > 0)
-        {
-            DrawMeleeCue(arena.CleavePhase, arena.VaelenX, arena.VaelenFacesLeft, Tuning.CleaveReach,
-                new Color(255, 215, 132));
-        }
         if (arena.KaelenHealth > 0)
         {
             DrawMeleeCue(arena.KaelenSwordPhase, arena.KaelenX, arena.KaelenFacesLeft, Tuning.KaelenSwordReach,
@@ -205,27 +259,27 @@ public class Game1 : Game
         DrawFighter(_vaelen, vaelenFrame, arena.VaelenX, arena.VaelenFeetY,
             vaelenFacesLeft ? SpriteEffects.None : SpriteEffects.FlipHorizontally);
 
-        DrawHealthBar(HudMargin, arena.VaelenHealth, Tuning.VaelenMaxHealth, new Color(182, 63, 72));
+        DrawHealthBar(HudMargin, arena.KaelenHealth, arena.KaelenMaxHealth, new Color(223, 175, 85));
         DrawHealthBar(Tuning.CanvasWidth - HealthBarWidth - HudMargin,
-            arena.KaelenHealth, arena.KaelenMaxHealth, new Color(223, 175, 85));
+            arena.VaelenHealth, Tuning.VaelenMaxHealth, new Color(182, 63, 72));
         DrawEncounterMarkers();
     }
 
     private void UpdateWindowTitle()
     {
         var status = (_run.Phase, _run.EncounterNumber);
-        if (_shownStatus == status)
+        if (_shownStatus == status || (_run.Phase is RunPhase.Victory or RunPhase.Defeat && !_run.IsResultReady))
             return;
 
         _shownStatus = status;
         string label = _run.Phase switch
         {
             RunPhase.Respawning => "Kaelen is returning",
-            RunPhase.Victory => "Victory | R to restart",
-            RunPhase.Defeat => "Defeat | R to restart",
+            RunPhase.Victory => "You Win",
+            RunPhase.Defeat => "You Lose",
             _ => $"Encounter {_run.EncounterNumber} of {RunSession.EncounterCount}"
         };
-        Window.Title = $"The Last Room | {label}";
+        Window.Title = $"{WindowName} | {label}";
     }
 
     private void DrawMeleeCue(AttackPhase phase, float feetX, bool facesLeft, float reach, Color colour)

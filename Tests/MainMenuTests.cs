@@ -11,6 +11,7 @@ internal static class MainMenuTests
         ("Projected mouse clicks activate the title and options buttons", ProjectedClicks),
         ("Pointer mapping rejects widescreen and tall-window black bars", LetterboxBars),
         ("A parked pointer leaves keyboard focus alone and a click uses its own position", ParkedPointer),
+        ("Returning from a game selects Start on the title and allows a new game", ReturnFromGame),
     ];
 
     private static void KeyboardNavigation()
@@ -99,6 +100,18 @@ internal static class MainMenuTests
         Require(Click(menu, new MenuPoint(640f, 461f)) == MenuAction.None,
             "A click in the gap between Start and Options must do nothing.");
         Require(Click(menu, exitCentre) == MenuAction.Exit, "A click must activate the button under the pointer.");
+    }
+
+    private static void ReturnFromGame()
+    {
+        var menu = new MainMenu();
+        Require(Key(menu, confirm: true) == MenuAction.Start, "Start should begin the first game.");
+        ExpectFocus(menu, MenuScreen.Playing, 0);
+
+        menu.ReturnFromGame();
+        ExpectFocus(menu, MenuScreen.Title, 0);
+        Require(Key(menu, confirm: true) == MenuAction.Start, "Start should begin a new game after returning to the title.");
+        ExpectFocus(menu, MenuScreen.Playing, 0);
     }
 
     private static MenuPoint ProjectButton(MenuScreen screen, int index)

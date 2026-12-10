@@ -13,9 +13,9 @@ internal static class EnemyAITests
         ("Final Kaelen can physically retreat beyond Cleave reach", FinalRetreatClearsReach),
         ("Earlier Cleave distances change Kaelen's spacing against the same current observation", LearnedDistanceChangesSpacing),
         ("Kaelen remembers whether Vaelen moved towards him before an earlier Cleave", LearnedApproachChangesSpacing),
-        ("Three encounters use the expected health and strike damage and end in victory", ThreeEncountersEndInVictory),
-        ("Resurrection clears combat state and carries Vaelen's health and Kaelen's memory", ResurrectionCarriesHealthAndMemory),
-        ("Vaelen can lose and restart with a fresh first encounter", DefeatAndRestart),
+        ("Three encounters use the expected health and strike damage and show victory after the final Cleave", ThreeEncountersEndInVictory),
+        ("Both resurrections refill Vaelen, clear combat state and preserve Kaelen's memory", ResurrectionRefillsHealthAndKeepsMemory),
+        ("The defeat result waits for the killing sword and restart opens a fresh first encounter", DefeatAndRestart),
     ];
 
     private static void FinalReactionFitsCleaveWindUp()
@@ -144,6 +144,7 @@ internal static class EnemyAITests
             int expectedStartingHealth = 100 * encounter;
             Require(run.EncounterNumber == encounter && run.Phase == RunPhase.Fighting,
                 $"Encounter {encounter} did not start in combat.");
+            Require(!run.IsResultReady, $"The result was visible in encounter {encounter}.");
             Require(run.Arena.KaelenMaxHealth == expectedStartingHealth,
                 $"Encounter {encounter} should give Kaelen a maximum of {expectedStartingHealth} HP.");
             ExpectKaelenHealth(run, expectedStartingHealth);
@@ -166,11 +167,10 @@ internal static class EnemyAITests
 
         Require(run.Phase == RunPhase.Victory && run.EncounterNumber == 3 && run.Arena.VaelenHealth > 0,
             "The third defeat of Kaelen should end the run in victory.");
-        run.Update(Step, -1, cleavePressed: true);
-        Require(run.Phase == RunPhase.Victory, "Combat restarted without a restart request after victory.");
+        ExpectResultAfterRecovery(run, RunPhase.Victory, () => run.Arena.CleavePhase);
     }
 
-    private static void ResurrectionCarriesHealthAndMemory()
+    private static void ResurrectionRefillsHealthAndKeepsMemory()
     {
         var run = new RunSession();
         for (int tick = 0; tick < 12; tick++)
@@ -178,25 +178,38 @@ internal static class EnemyAITests
         run.Update(Step, -1);
         Require(run.Arena.VaelenX > Tuning.VaelenSpawnX, "Vaelen must leave his spawn point before the resurrection check.");
 
-        WaitForAutonomousSwordHit(run, 1);
-        LandCleaveDuringSwordRecovery(run, 0);
-        Require(run.Phase == RunPhase.Respawning, "The first encounter must enter the resurrection pause.");
+        int[] swordDamage = [1, 12];
+        for (int encounter = 1; encounter < RunSession.EncounterCount; encounter++)
+        {
+            WaitForAutonomousSwordHit(run, swordDamage[encounter - 1]);
+            for (int healthAfterCleave = 100 * (encounter - 1); healthAfterCleave >= 0; healthAfterCleave -= 100)
+                LandCleaveDuringSwordRecovery(run, healthAfterCleave);
 
-        int carriedHealth = run.Arena.VaelenHealth;
-        int carriedMemory = run.RememberedCleaveCount;
-        float pausedVaelenX = run.Arena.VaelenX;
-        Require(carriedHealth == 99 && carriedMemory > 0, "The first encounter must leave both damage and a remembered tell.");
+            Require(run.Phase == RunPhase.Respawning && !run.IsResultReady,
+                $"Encounter {encounter} should pause for resurrection without showing a result.");
+            int damagedHealth = run.Arena.VaelenHealth;
+            int rememberedCleaveCount = run.RememberedCleaveCount;
+            float pausedVaelenX = run.Arena.VaelenX;
+            Require(damagedHealth > 0 && damagedHealth < Tuning.VaelenMaxHealth && rememberedCleaveCount > 0,
+                $"Encounter {encounter} should leave both damage and a remembered tell.");
 
-        run.Update(Step, 1, jumpPressed: true, rollPressed: true, cleavePressed: true);
-        Require(run.Phase == RunPhase.Respawning && run.Arena.VaelenX == pausedVaelenX,
-            "Combat input affected Vaelen during the resurrection pause.");
-        AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "Kaelen to finish resurrecting");
+            run.Update(Step, 1, jumpPressed: true, rollPressed: true, cleavePressed: true);
+            Require(run.Phase == RunPhase.Respawning && run.Arena.VaelenX == pausedVaelenX,
+                "Combat input affected Vaelen during the resurrection pause.");
+            Require(run.Arena.VaelenHealth == damagedHealth && !run.IsResultReady,
+                "Vaelen should keep his damage until the next fight starts.");
+            AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "Kaelen to finish resurrecting");
 
-        Require(run.EncounterNumber == 2 && run.Arena.KaelenMaxHealth == 200, "The next encounter should be round two.");
-        ExpectKaelenHealth(run, 200);
-        Require(run.Arena.VaelenHealth == carriedHealth, "Vaelen's health changed during resurrection.");
-        Require(run.RememberedCleaveCount == carriedMemory, "Kaelen's memory changed during resurrection.");
-        ExpectResetCombatState(run);
+            int expectedStartingHealth = 100 * (encounter + 1);
+            Require(run.EncounterNumber == encounter + 1 && run.Arena.KaelenMaxHealth == expectedStartingHealth,
+                $"Encounter {encounter + 1} did not start with the correct health tier.");
+            ExpectKaelenHealth(run, expectedStartingHealth);
+            Require(run.Arena.VaelenHealth == Tuning.VaelenMaxHealth,
+                $"Vaelen's health was not refilled at the start of encounter {encounter + 1}.");
+            Require(run.RememberedCleaveCount == rememberedCleaveCount,
+                "Kaelen's learned Cleave history changed during resurrection.");
+            ExpectResetCombatState(run);
+        }
     }
 
     private static void DefeatAndRestart()
@@ -209,17 +222,42 @@ internal static class EnemyAITests
 
         AdvanceUntil(run, () => run.Phase == RunPhase.Defeat, "Kaelen's unanswered strikes to defeat Vaelen");
         Require(run.Arena.VaelenHealth == 0, "Vaelen must reach zero HP on defeat.");
-        run.Update(Step, 1, jumpPressed: true, rollPressed: true, cleavePressed: true);
-        Require(run.Phase == RunPhase.Defeat && run.Arena.VaelenHealth == 0,
-            "Combat continued after Vaelen's defeat without a restart request.");
+        ExpectResultAfterRecovery(run, RunPhase.Defeat, () => run.Arena.KaelenSwordPhase);
 
         run.Restart();
-        Require(run.EncounterNumber == 1 && run.Phase == RunPhase.Fighting, "Restart did not return to the opening fight.");
+        Require(run.EncounterNumber == 1 && run.Phase == RunPhase.Fighting && !run.IsResultReady,
+            "Restart did not return to the opening fight and clear the result.");
         Require(run.Arena.VaelenHealth == 100 && run.RememberedCleaveCount == 0,
             "Restart carried damage or learned patterns into the new run.");
         Require(run.Arena.KaelenMaxHealth == 100, "Restart retained the later encounter's health tier.");
         ExpectKaelenHealth(run, 100);
         ExpectResetCombatState(run);
+    }
+
+    private static void ExpectResultAfterRecovery(RunSession run, RunPhase result, Func<AttackPhase> survivorStrikePhase)
+    {
+        Require(run.Phase == result && survivorStrikePhase() == AttackPhase.Active && !run.IsResultReady,
+            $"{result} must wait until the surviving fighter has finished the active strike and recovery.");
+
+        Arena arena = run.Arena;
+        var terminalState = (arena.VaelenX, arena.KaelenX, arena.VaelenFeetY, arena.KaelenFeetY,
+            arena.VaelenHealth, arena.KaelenHealth, run.EncounterNumber, run.RememberedCleaveCount);
+        bool sawRecovery = false;
+        for (int tick = 0; tick < CheckpointUpdateLimit && !run.IsResultReady; tick++)
+        {
+            run.Update(Step, 1, jumpPressed: true, rollPressed: true, cleavePressed: true);
+            Require(run.Phase == result, $"The run left {result} while controls were held.");
+            if (survivorStrikePhase() == AttackPhase.Recovery)
+                sawRecovery = true;
+        }
+
+        Require(sawRecovery && survivorStrikePhase() == AttackPhase.Ready && run.IsResultReady,
+            $"{result} should become ready only when the surviving fighter's recovery ends.");
+        run.Update(Step, -1, jumpPressed: true, rollPressed: true, cleavePressed: true);
+        Require(run.Phase == result && run.IsResultReady && ReferenceEquals(arena, run.Arena)
+            && terminalState == (arena.VaelenX, arena.KaelenX, arena.VaelenFeetY, arena.KaelenFeetY,
+                arena.VaelenHealth, arena.KaelenHealth, run.EncounterNumber, run.RememberedCleaveCount),
+            $"Held controls affected movement, health, encounter or AI memory at {result}.");
     }
 
     private static void WaitForAutonomousSwordHit(RunSession run, int damage)

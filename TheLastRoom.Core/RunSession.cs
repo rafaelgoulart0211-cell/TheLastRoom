@@ -24,12 +24,19 @@ public sealed class RunSession
     public Arena Arena { get; private set; }
     public int EncounterNumber { get; private set; } = 1;
     public RunPhase Phase { get; private set; } = RunPhase.Fighting;
+    public bool IsResultReady => Phase switch
+    {
+        RunPhase.Victory => Arena.CleavePhase == AttackPhase.Ready,
+        RunPhase.Defeat => Arena.KaelenSwordPhase == AttackPhase.Ready,
+        _ => false
+    };
+
     internal int RememberedCleaveCount => _kaelen.RememberedCleaveCount;
 
     public void Restart()
     {
         _kaelen = new EnemyAI();
-        StartEncounter(1, Tuning.VaelenMaxHealth);
+        StartEncounter(1);
     }
 
     public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false,
@@ -51,7 +58,7 @@ public sealed class RunSession
                 if (_respawnSeconds == 0)
                 {
                     // The new duel starts at the spawn positions on its first frame.
-                    StartEncounter(EncounterNumber + 1, Arena.VaelenHealth);
+                    StartEncounter(EncounterNumber + 1);
                     return;
                 }
             }
@@ -91,10 +98,10 @@ public sealed class RunSession
         }
     }
 
-    private void StartEncounter(int number, int vaelenHealth)
+    private void StartEncounter(int number)
     {
         EncounterNumber = number;
-        Arena = new Arena(Tuning.GetEnemyProfile(number), vaelenHealth);
+        Arena = new Arena(Tuning.GetEnemyProfile(number), Tuning.VaelenMaxHealth);
         _kaelen.BeginEncounter(number);
         _respawnSeconds = 0;
         Phase = RunPhase.Fighting;

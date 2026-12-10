@@ -28,6 +28,15 @@ public sealed class MainMenu
     public MenuScreen Screen { get; private set; } = MenuScreen.Title;
     public int SelectedIndex { get; private set; }
 
+    public void ReturnFromGame()
+    {
+        if (Screen != MenuScreen.Playing)
+            return;
+
+        Screen = MenuScreen.Title;
+        SelectedIndex = 0;
+    }
+
     public static MenuBounds GetButtonBounds(MenuScreen screen, int index) =>
         GetButtons(screen)[index];
 
