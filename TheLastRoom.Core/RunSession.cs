@@ -26,10 +26,15 @@ public sealed class RunSession
     public RunPhase Phase { get; private set; } = RunPhase.Fighting;
     public bool IsResultReady => Phase switch
     {
-        RunPhase.Victory => Arena.CleavePhase == AttackPhase.Ready,
+        RunPhase.Victory => Arena.CleavePhase == AttackPhase.Ready
+            && Arena.GraveSpikeEffect.Phase == GraveSpikePhase.Inactive,
         RunPhase.Defeat => Arena.KaelenSwordPhase == AttackPhase.Ready,
         _ => false
     };
+
+    public bool IsGraveSpikeUnlocked => EncounterNumber >= Tuning.GraveSpikeUnlockEncounter;
+    public bool IsGraveSpikeReady => Phase == RunPhase.Fighting && IsGraveSpikeUnlocked && Arena.CanCastGraveSpike;
+    public float GraveSpikeUnlockNoticeRemaining { get; private set; }
 
     internal int RememberedCleaveCount => _kaelen.RememberedCleaveCount;
 
@@ -40,7 +45,7 @@ public sealed class RunSession
     }
 
     public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false,
-        bool cleavePressed = false)
+        bool cleavePressed = false, bool graveSpikePressed = false)
     {
         if (!float.IsFinite(dt) || dt <= 0f)
             return;
@@ -65,7 +70,7 @@ public sealed class RunSession
             else
             {
                 double step = Math.Min(timeRemaining, Tuning.MaxSimulationStep);
-                UpdateDuel((float)step, direction, jumpPressed, rollPressed, cleavePressed);
+                UpdateDuel((float)step, direction, jumpPressed, rollPressed, cleavePressed, graveSpikePressed);
                 timeRemaining -= step;
             }
 
@@ -73,26 +78,32 @@ public sealed class RunSession
             jumpPressed = false;
             rollPressed = false;
             cleavePressed = false;
+            graveSpikePressed = false;
         }
 
         if (timeRemaining > 0)
             Arena.AdvanceFinishingAnimation((float)timeRemaining);
     }
 
-    private void UpdateDuel(float dt, int direction, bool jumpPressed, bool rollPressed, bool cleavePressed)
+    private void UpdateDuel(float dt, int direction, bool jumpPressed, bool rollPressed, bool cleavePressed,
+        bool graveSpikePressed)
     {
+        GraveSpikeUnlockNoticeRemaining = Math.Max(0f, GraveSpikeUnlockNoticeRemaining - dt);
         var observation = new EnemyObservation(Arena.VaelenX, Arena.KaelenX, Arena.VaelenFacesLeft,
             !Arena.IsVaelenGrounded, Arena.CleavePhase, Arena.KaelenSwordPhase,
-            !Arena.IsKaelenGrounded, Arena.IsKaelenRolling);
+            !Arena.IsKaelenGrounded, Arena.IsKaelenRolling, Arena.VisibleGraveSpike);
         EnemyIntent intent = _kaelen.Update(dt, observation);
-        Arena.Update(dt, direction, jumpPressed, rollPressed, cleavePressed, intent);
+        Arena.Update(dt, direction, jumpPressed, rollPressed, cleavePressed, intent,
+            graveSpikePressed && IsGraveSpikeUnlocked);
 
         if (Arena.VaelenHealth == 0)
         {
+            GraveSpikeUnlockNoticeRemaining = 0f;
             Phase = RunPhase.Defeat;
         }
         else if (Arena.KaelenHealth == 0)
         {
+            GraveSpikeUnlockNoticeRemaining = 0f;
             Phase = EncounterNumber == EncounterCount ? RunPhase.Victory : RunPhase.Respawning;
             _respawnSeconds = Tuning.EncounterRespawnDelay;
         }
@@ -104,6 +115,9 @@ public sealed class RunSession
         Arena = new Arena(Tuning.GetEnemyProfile(number), Tuning.VaelenMaxHealth);
         _kaelen.BeginEncounter(number);
         _respawnSeconds = 0;
+        GraveSpikeUnlockNoticeRemaining = number == Tuning.GraveSpikeUnlockEncounter
+            ? Tuning.GraveSpikeUnlockNoticeDuration
+            : 0f;
         Phase = RunPhase.Fighting;
     }
 }

@@ -28,6 +28,7 @@ public class Game1 : Game
     private Texture2D _pixel;
     private MainMenuView _menuView;
     private ResultScreenView _resultView;
+    private GraveSpikeView _graveSpikeView;
     private bool _resultButtonHovered;
     private KeyboardState _previousKeyboard;
     private MouseState _previousMouse;
@@ -60,6 +61,7 @@ public class Game1 : Game
         _pixel.SetData(new[] { Color.White });
         _menuView = new MainMenuView(Content, _pixel);
         _resultView = new ResultScreenView(Content, _pixel);
+        _graveSpikeView = new GraveSpikeView(Content, _pixel);
     }
 
     protected override void Update(GameTime gameTime)
@@ -107,7 +109,8 @@ public class Game1 : Game
         bool jumpPressed = WasJustPressed(keyboard, Keys.Space);
         bool rollPressed = WasJustPressed(keyboard, Keys.LeftShift) || WasJustPressed(keyboard, Keys.RightShift);
         bool cleavePressed = WasJustPressed(keyboard, Keys.J);
-        _run.Update(dt, direction, jumpPressed, rollPressed, cleavePressed);
+        bool graveSpikePressed = WasJustPressed(keyboard, Keys.K);
+        _run.Update(dt, direction, jumpPressed, rollPressed, cleavePressed, graveSpikePressed);
     }
 
     private void UpdateResult(KeyboardState keyboard, float dt)
@@ -224,6 +227,9 @@ public class Game1 : Game
         {
             _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: CanvasToRender);
             DrawArena();
+            _spriteBatch.End();
+            _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
+            _graveSpikeView.DrawHud(_spriteBatch, _run);
         }
         _spriteBatch.End();
 
@@ -243,6 +249,7 @@ public class Game1 : Game
     {
         _spriteBatch.Draw(_throneRoom, new Rectangle(0, 0, Tuning.CanvasWidth, Tuning.CanvasHeight), Color.White);
         Arena arena = _run.Arena;
+        _graveSpikeView.DrawEffect(_spriteBatch, arena.GraveSpikeEffect);
         if (arena.KaelenHealth > 0)
         {
             DrawMeleeCue(arena.KaelenSwordPhase, arena.KaelenX, arena.KaelenFacesLeft, Tuning.KaelenSwordReach,

@@ -1,11 +1,11 @@
 namespace TheLastRoom.Core;
 
 internal readonly record struct EnemyIntent(int MoveDirection, bool StartSword,
-    bool StartJump = false, bool StartRoll = false);
+    bool StartJump = false, bool StartRoll = false, bool StartSpikeRoll = false);
 
 internal readonly record struct EnemyObservation(float VaelenX, float KaelenX, bool VaelenFacesLeft,
     bool VaelenAirborne, AttackPhase CleavePhase, AttackPhase SwordPhase,
-    bool KaelenAirborne = false, bool KaelenRolling = false);
+    bool KaelenAirborne = false, bool KaelenRolling = false, GraveSpikeThreat? GraveSpike = null);
 
 internal sealed class EnemyAI
 {
@@ -17,6 +17,9 @@ internal sealed class EnemyAI
     private Tactic _tactic;
     private int _encounterNumber = 1;
     private float _reactionDelay;
+    private float _moveSpeed;
+    private double _spikeWarningElapsed;
+    private bool _usedSpikeEvade;
     private double _spacingElapsed;
     private float _learnedSpacing;
     private float? _lastVaelenX;
@@ -32,7 +35,9 @@ internal sealed class EnemyAI
     internal void BeginEncounter(int encounterNumber)
     {
         _encounterNumber = encounterNumber;
-        _reactionDelay = Tuning.GetEnemyProfile(encounterNumber).CleaveReactionDelay;
+        EnemyProfile profile = Tuning.GetEnemyProfile(encounterNumber);
+        _reactionDelay = profile.CleaveReactionDelay;
+        _moveSpeed = profile.MoveSpeed;
         _learnedSpacing = 0f;
         if (encounterNumber >= 2 && _cleaveMemory.Count > 0)
         {
@@ -54,6 +59,8 @@ internal sealed class EnemyAI
         _sawThreat = false;
         _warningElapsed = 0;
         _evadeDirection = 0;
+        _spikeWarningElapsed = 0;
+        _usedSpikeEvade = false;
     }
 
     internal EnemyIntent Update(float dt, EnemyObservation observation)
@@ -67,6 +74,7 @@ internal sealed class EnemyAI
         bool threatensKaelen = !observation.VaelenAirborne && distance <= Tuning.CleaveReach
             && (observation.VaelenFacesLeft ? offset > 0f : offset < 0f);
         ObserveCleave(dt, observation, distance, threatensKaelen);
+        ObserveGraveSpike(dt, observation.GraveSpike);
 
         if (observation.SwordPhase != AttackPhase.Ready)
         {
@@ -92,6 +100,26 @@ internal sealed class EnemyAI
         if (_tactic == Tactic.Evade)
             return threatensKaelen ? new EnemyIntent(_evadeDirection, false) : default;
 
+        if (observation.GraveSpike is GraveSpikeThreat spike && _spikeWarningElapsed >= _reactionDelay
+            && !observation.KaelenRolling)
+        {
+            float escapeRadius = Tuning.GraveSpikeWidth / 2f + Tuning.GraveSpikeKaelenHalfWidth
+                + Tuning.GraveSpikeEscapeMargin;
+            float offsetFromSpike = observation.KaelenX - spike.CentreX;
+            if (MathF.Abs(offsetFromSpike) < escapeRadius)
+                return EvadeGraveSpike(observation, spike, escapeRadius);
+
+            EnemyIntent approach = ContinueApproach(dt, observation, distance, towardVaelen);
+            bool approachesSpike = approach.MoveDirection == -Math.Sign(offsetFromSpike);
+            bool entersSpike = MathF.Abs(offsetFromSpike) - _moveSpeed * dt < escapeRadius;
+            return approachesSpike && entersSpike ? approach with { MoveDirection = 0 } : approach;
+        }
+
+        return ContinueApproach(dt, observation, distance, towardVaelen);
+    }
+
+    private EnemyIntent ContinueApproach(float dt, EnemyObservation observation, float distance, int towardVaelen)
+    {
         if (towardVaelen == 0)
         {
             int stepBehind = observation.VaelenFacesLeft ? 1 : -1;
@@ -124,6 +152,48 @@ internal sealed class EnemyAI
 
         return new EnemyIntent(0,
             !observation.VaelenAirborne && !observation.KaelenAirborne && !observation.KaelenRolling);
+    }
+
+    private void ObserveGraveSpike(float dt, GraveSpikeThreat? visibleSpike)
+    {
+        if (visibleSpike is not null)
+        {
+            _spikeWarningElapsed += dt;
+            return;
+        }
+
+        _spikeWarningElapsed = 0;
+        _usedSpikeEvade = false;
+    }
+
+    private EnemyIntent EvadeGraveSpike(EnemyObservation observation, GraveSpikeThreat spike, float escapeRadius)
+    {
+        float leftExit = spike.CentreX - escapeRadius;
+        float rightExit = spike.CentreX + escapeRadius;
+        float leftDistance = leftExit >= Tuning.ArenaLeft ? observation.KaelenX - leftExit : float.PositiveInfinity;
+        float rightDistance = rightExit <= Tuning.ArenaRight ? rightExit - observation.KaelenX : float.PositiveInfinity;
+        int direction = leftDistance <= rightDistance ? -1 : 1;
+        if (_usedSpikeEvade || observation.KaelenAirborne)
+            return new EnemyIntent(direction, false);
+
+        float timeLeft = spike.SecondsUntilEruption;
+        float travelTime = Math.Min(leftDistance, rightDistance) / _moveSpeed;
+        // Clear the crystals by jumping near eruption while continuing towards the exit.
+        if (timeLeft > 0 && timeLeft <= Tuning.GraveSpikeJumpLead && travelTime > timeLeft)
+        {
+            _usedSpikeEvade = true;
+            return new EnemyIntent(direction, false, StartJump: true);
+        }
+
+        bool prefersRoll = _encounterNumber == Tuning.GraveSpikeUnlockEncounter
+            || timeLeft <= Tuning.GraveSpikeRollDuration + Tuning.GraveSpikeJumpLead;
+        if (prefersRoll && timeLeft >= Tuning.GraveSpikeRollDuration)
+        {
+            _usedSpikeEvade = true;
+            return new EnemyIntent(direction, false, StartSpikeRoll: true);
+        }
+
+        return new EnemyIntent(direction, false);
     }
 
     private void ObserveCleave(float dt, EnemyObservation observation, float distance, bool threatensKaelen)

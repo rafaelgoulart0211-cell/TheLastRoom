@@ -1,6 +1,6 @@
 # The Last Room
 
-Play as Vaelen, the Ashen King, and defend the throne room against Kaelen. Kaelen returns twice and uses what he learns about your movement and Cleave. Land one, two and three Cleaves to defeat him in the three encounters.
+Play as Vaelen, the Ashen King, and defend the throne room against Kaelen. Kaelen returns twice and uses what he learns about your movement and Cleave. Kaelen takes one, two and three Cleaves at full health across the three encounters. From Round 2, Grave Spike gives Vaelen a way to control space or finish a weakened Kaelen.
 
 ## Build and run
 
@@ -29,6 +29,7 @@ dotnet test TheLastRoom.slnx
 | Arena | Space | Jump |
 | Arena | Either Shift | Dodge |
 | Arena | J | Cleave |
+| Arena from Round 2 | K | Cast Grave Spike |
 | Arena result | Back to Title, Enter or Escape | Return to the title |
 | Arena result | R | Restart the run directly |
 | Arena | Escape | Exit the game |
@@ -40,3 +41,5 @@ Start begins a fresh run. Vaelen starts each encounter at full health. Options i
 The original generated title screen is archived in `Assets_generated/`. A derived 720p title texture and a local patch soften Start’s baked glow when focus moves to another button. The Options text uses DejaVu Serif, with its licence in `TheLastRoom/Content/Fonts/`. The six action atlases come from the supplied strike, jump, and dodge GIFs. The original GIFs and the two unused running references are in `Assets_generated/`. The standing art covers idle and ordinary movement, and Kaelen’s geometric combat cue still indicates his wind-up and active reach.
 
 In the final encounter, Kaelen rolls away from a recognised Cleave if he has room. Near a wall he can instead jump towards Vaelen. Cleave can still hit him in the air.
+
+Grave Spike locks onto Kaelen’s ground position when cast and keeps its area inside the arena. The warning and rising crystals precede the damage. A full eruption can deal 20 HP once per cast, and the cooldown is four seconds. Kaelen can run or roll out of it and can clear the crystals with a timed jump. Availability resets with a fresh run. The original effect GIF and three PNGs are archived in `Assets_generated/`.

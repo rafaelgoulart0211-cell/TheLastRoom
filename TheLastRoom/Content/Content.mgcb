@@ -72,6 +72,20 @@
 /processorParam:PremultiplyAlpha=True
 /build:Textures/KaelenRoll.png
 
+#begin Textures/GraveSpike.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/GraveSpike.png
+
+#begin Textures/GraveSpikeIcon.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:PremultiplyAlpha=True
+/build:Textures/GraveSpikeIcon.png
+
 #begin Textures/MainMenu.png
 /importer:TextureImporter
 /processor:TextureProcessor

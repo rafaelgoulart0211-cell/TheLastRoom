@@ -73,6 +73,22 @@ public static class Tuning
     internal const float KaelenSwordActive = 0.10f;
     internal const float KaelenSwordRecovery = 0.38f;
 
+    // Provisional Grave Spike timings, damage and arena geometry in gameplay pixels.
+    public const int GraveSpikeUnlockEncounter = 2;
+    public const float GraveSpikeCooldown = 4f;
+    public const float GraveSpikeWarning = 0.60f;
+    public const float GraveSpikeEmergence = 0.30f;
+    public const float GraveSpikeActive = 0.40f;
+    public const float GraveSpikeFade = 0.30f;
+    public const int GraveSpikeDamage = 20;
+    public const float GraveSpikeWidth = 48f;
+    public const float GraveSpikeHeight = 16f;
+    public const float GraveSpikeKaelenHalfWidth = 5f;
+    public const float GraveSpikeRollDuration = 0.25f;
+    public const float GraveSpikeJumpLead = 0.10f;
+    public const float GraveSpikeUnlockNoticeDuration = 2f;
+    internal const float GraveSpikeEscapeMargin = 0.50f;
+
     internal const int EncounterCount = 3;
     internal const float EncounterRespawnDelay = 1.0f;
     internal const float MaxSimulationStep = 1f / 120f;
