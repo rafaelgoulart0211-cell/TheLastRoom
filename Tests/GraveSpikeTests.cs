@@ -23,7 +23,7 @@ internal static class GraveSpikeTests
 
     private static void UnlocksAtRoundTwo()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         run.Update(Step, 0, graveSpikePressed: true);
         ExpectCleared(run.Arena, "Round 1 cast attempt");
         Require(run.EncounterNumber == 1 && !run.IsGraveSpikeUnlocked && !run.IsGraveSpikeReady,
@@ -164,7 +164,7 @@ internal static class GraveSpikeTests
 
     private static void ClearsOnCombatEndAndRestart()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         AdvanceRound(run);
         Arena secondArena = run.Arena;
         LandCleaveDuringRecovery(run);
@@ -173,7 +173,8 @@ internal static class GraveSpikeTests
         ExpectCleared(secondArena, "Round 2 Cleave defeat");
         run.Update(Step, 0, graveSpikePressed: true);
         ExpectCleared(secondArena, "Cast attempt during respawn");
-        AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "Round 3 to begin");
+        AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "Round 3 to begin");
+        DialogueTests.FinishDialogue(run);
         Require(run.EncounterNumber == 3 && run.IsGraveSpikeUnlocked && run.IsGraveSpikeReady
             && run.GraveSpikeUnlockNoticeRemaining == 0f, "Grave Spike did not remain ready in the fresh third encounter.");
         ExpectCleared(run.Arena, "Round 3 entering combat");
@@ -185,7 +186,7 @@ internal static class GraveSpikeTests
         run.Update(Step, 0, graveSpikePressed: true);
         ExpectCleared(run.Arena, "Victory and terminal cast attempt");
 
-        var losing = new RunSession();
+        RunSession losing = DialogueTests.StartFight();
         AdvanceRound(losing);
         Arena losingArena = losing.Arena;
         int damage = Tuning.VaelenMaxHealth * Tuning.GetEnemyProfile(2).SwordDamagePercent / 100;
@@ -198,7 +199,7 @@ internal static class GraveSpikeTests
         losing.Update(Step, 0, graveSpikePressed: true);
         ExpectCleared(losingArena, "Defeat and terminal cast attempt");
 
-        var restarting = new RunSession();
+        RunSession restarting = DialogueTests.StartFight();
         AdvanceRound(restarting);
         restarting.Update(Step, 0, graveSpikePressed: true);
         Require(restarting.Arena.GraveSpikeEffect.Phase == GraveSpikePhase.Warning, "Restart fixture lacked a pending spell.");
@@ -277,7 +278,7 @@ internal static class GraveSpikeTests
         const float frameSeconds = 0.0166667f;
         foreach (int encounter in new[] { 2, 3 })
         {
-            var run = new RunSession();
+            RunSession run = DialogueTests.StartFight();
             while (run.EncounterNumber < encounter)
                 AdvanceRound(run);
 
@@ -319,7 +320,8 @@ internal static class GraveSpikeTests
             LandCleaveDuringRecovery(run);
 
         Require(run.Phase == RunPhase.Respawning, $"Encounter {run.EncounterNumber} did not end with Kaelen defeated.");
-        AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "the next encounter to begin");
+        AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "the next encounter to begin");
+        DialogueTests.FinishDialogue(run);
     }
 
     private static void WaitForMeleeOpening(RunSession run)

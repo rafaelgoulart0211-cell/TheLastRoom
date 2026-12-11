@@ -29,6 +29,7 @@ public class Game1 : Game
     private MainMenuView _menuView;
     private ResultScreenView _resultView;
     private GraveSpikeView _graveSpikeView;
+    private DialogueView _dialogueView;
     private bool _resultButtonHovered;
     private KeyboardState _previousKeyboard;
     private MouseState _previousMouse;
@@ -62,6 +63,7 @@ public class Game1 : Game
         _menuView = new MainMenuView(Content, _pixel);
         _resultView = new ResultScreenView(Content, _pixel);
         _graveSpikeView = new GraveSpikeView(Content, _pixel);
+        _dialogueView = new DialogueView(Content, _pixel);
     }
 
     protected override void Update(GameTime gameTime)
@@ -89,6 +91,11 @@ public class Game1 : Game
         {
             Exit();
             return;
+        }
+        else if (_run.Phase == RunPhase.Dialogue)
+        {
+            if (IsActive && WasJustPressed(keyboard, Keys.Enter))
+                _run.AdvanceDialogue();
         }
         else
         {
@@ -229,7 +236,10 @@ public class Game1 : Game
             DrawArena();
             _spriteBatch.End();
             _spriteBatch.Begin(samplerState: SamplerState.LinearClamp);
-            _graveSpikeView.DrawHud(_spriteBatch, _run);
+            if (_run.CurrentDialogue is DialogueLine line)
+                _dialogueView.Draw(_spriteBatch, line, _run.IsLastDialogueLine);
+            else
+                _graveSpikeView.DrawHud(_spriteBatch, _run);
         }
         _spriteBatch.End();
 
@@ -281,6 +291,7 @@ public class Game1 : Game
         _shownStatus = status;
         string label = _run.Phase switch
         {
+            RunPhase.Dialogue => $"Before Encounter {_run.EncounterNumber} of {RunSession.EncounterCount}",
             RunPhase.Respawning => "Kaelen is returning",
             RunPhase.Victory => "You Win",
             RunPhase.Defeat => "You Lose",

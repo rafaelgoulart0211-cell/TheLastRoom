@@ -24,6 +24,7 @@ internal static class PlayerTests
             .. MainMenuTests.Cases,
             .. AnimationTests.Cases,
             .. GraveSpikeTests.Cases,
+            .. DialogueTests.Cases,
         ];
 
         int failures = 0;

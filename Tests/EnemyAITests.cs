@@ -136,7 +136,7 @@ internal static class EnemyAITests
 
     private static void ThreeEncountersEndInVictory()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         int[] swordDamage = [1, 12, 27];
 
         for (int encounter = 1; encounter <= 3; encounter++)
@@ -161,7 +161,8 @@ internal static class EnemyAITests
             if (encounter < 3)
             {
                 Require(run.Phase == RunPhase.Respawning, $"Kaelen should respawn after encounter {encounter}.");
-                AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "Kaelen to return to combat");
+                AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "Kaelen to return for the next scene");
+                DialogueTests.FinishDialogue(run);
             }
         }
 
@@ -172,7 +173,7 @@ internal static class EnemyAITests
 
     private static void ResurrectionRefillsHealthAndKeepsMemory()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         for (int tick = 0; tick < 12; tick++)
             run.Update(Step, 1);
         run.Update(Step, -1);
@@ -198,7 +199,8 @@ internal static class EnemyAITests
                 "Combat input affected Vaelen during the resurrection pause.");
             Require(run.Arena.VaelenHealth == damagedHealth && !run.IsResultReady,
                 "Vaelen should keep his damage until the next fight starts.");
-            AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "Kaelen to finish resurrecting");
+            AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "Kaelen to finish resurrecting");
+            DialogueTests.FinishDialogue(run);
 
             int expectedStartingHealth = 100 * (encounter + 1);
             Require(run.EncounterNumber == encounter + 1 && run.Arena.KaelenMaxHealth == expectedStartingHealth,
@@ -214,10 +216,11 @@ internal static class EnemyAITests
 
     private static void DefeatAndRestart()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         WaitForAutonomousSwordHit(run, 1);
         LandCleaveDuringSwordRecovery(run, 0);
-        AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "the second encounter to start");
+        AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "the second encounter to start");
+        DialogueTests.FinishDialogue(run);
         Require(run.EncounterNumber == 2 && run.RememberedCleaveCount > 0, "The defeat should follow a real first encounter.");
 
         AdvanceUntil(run, () => run.Phase == RunPhase.Defeat, "Kaelen's unanswered strikes to defeat Vaelen");
@@ -225,6 +228,7 @@ internal static class EnemyAITests
         ExpectResultAfterRecovery(run, RunPhase.Defeat, () => run.Arena.KaelenSwordPhase);
 
         run.Restart();
+        DialogueTests.FinishDialogue(run);
         Require(run.EncounterNumber == 1 && run.Phase == RunPhase.Fighting && !run.IsResultReady,
             "Restart did not return to the opening fight and clear the result.");
         Require(run.Arena.VaelenHealth == 100 && run.RememberedCleaveCount == 0,
@@ -277,7 +281,7 @@ internal static class EnemyAITests
         Require(run.Arena.VaelenHealth == before - damage, "One sword strike dealt damage more than once.");
     }
 
-    private static void LandCleaveDuringSwordRecovery(RunSession run, int expectedHealth)
+    internal static void LandCleaveDuringSwordRecovery(RunSession run, int expectedHealth)
     {
         AdvanceUntil(run, () =>
         {
@@ -311,10 +315,7 @@ internal static class EnemyAITests
     private static void ExpectResetCombatState(RunSession run)
     {
         Arena arena = run.Arena;
-        // A fraction of the respawn-completing update can already advance the new encounter.
-        const float positionTolerance = 0.01f;
-        Require(MathF.Abs(arena.VaelenX - Tuning.VaelenSpawnX) < positionTolerance
-            && MathF.Abs(arena.KaelenX - Tuning.KaelenSpawnX) < positionTolerance,
+        Require(arena.VaelenX == Tuning.VaelenSpawnX && arena.KaelenX == Tuning.KaelenSpawnX,
             "Combatants did not return to their spawn positions.");
         Require(arena.IsVaelenGrounded && !arena.IsVaelenRolling && arena.CleavePhase == AttackPhase.Ready
             && arena.KaelenSwordPhase == AttackPhase.Ready, "Combat actions carried into a fresh encounter.");
@@ -326,7 +327,7 @@ internal static class EnemyAITests
             $"Encounter {run.EncounterNumber} expected Kaelen to have {expected} HP, found {run.Arena.KaelenHealth}.");
     }
 
-    private static void AdvanceUntil(RunSession run, Func<bool> reached, string goal)
+    internal static void AdvanceUntil(RunSession run, Func<bool> reached, string goal)
     {
         for (int tick = 0; tick < CheckpointUpdateLimit && !reached(); tick++)
         {

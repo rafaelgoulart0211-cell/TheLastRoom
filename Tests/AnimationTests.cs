@@ -82,7 +82,7 @@ internal static class AnimationTests
 
     private static void FinishingCleaveRecovers()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         Arena arena = run.Arena;
         PlaceVaelenRightOfKaelen(arena, Tuning.CleaveReach / 2f);
         run.Update(Step, 0, cleavePressed: true);
@@ -169,7 +169,7 @@ internal static class AnimationTests
 
     private static RunSession ReachFinalEncounter()
     {
-        var run = new RunSession();
+        RunSession run = DialogueTests.StartFight();
         for (int encounter = 1; encounter < RunSession.EncounterCount; encounter++)
         {
             while (run.Phase == RunPhase.Fighting)
@@ -186,7 +186,8 @@ internal static class AnimationTests
             }
 
             Require(run.Phase == RunPhase.Respawning, $"Encounter {encounter} did not end with Kaelen defeated.");
-            AdvanceUntil(run, () => run.Phase == RunPhase.Fighting, "Kaelen to return for the next encounter");
+            AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "Kaelen to return for the next encounter");
+            DialogueTests.FinishDialogue(run);
         }
 
         Require(run.EncounterNumber == RunSession.EncounterCount, "The live run did not reach its final encounter.");

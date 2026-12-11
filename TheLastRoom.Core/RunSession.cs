@@ -5,7 +5,8 @@ public enum RunPhase
     Fighting,
     Respawning,
     Victory,
-    Defeat
+    Defeat,
+    Dialogue
 }
 
 public sealed class RunSession
@@ -14,6 +15,7 @@ public sealed class RunSession
 
     private EnemyAI _kaelen = new();
     private double _respawnSeconds;
+    private int _dialogueLineIndex;
 
     public RunSession()
     {
@@ -23,7 +25,12 @@ public sealed class RunSession
 
     public Arena Arena { get; private set; }
     public int EncounterNumber { get; private set; } = 1;
-    public RunPhase Phase { get; private set; } = RunPhase.Fighting;
+    public RunPhase Phase { get; private set; } = RunPhase.Dialogue;
+    public DialogueLine? CurrentDialogue => Phase == RunPhase.Dialogue
+        ? Dialogue.ForEncounter(EncounterNumber)[_dialogueLineIndex]
+        : null;
+    public bool IsLastDialogueLine => Phase == RunPhase.Dialogue
+        && _dialogueLineIndex == Dialogue.ForEncounter(EncounterNumber).Length - 1;
     public bool IsResultReady => Phase switch
     {
         RunPhase.Victory => Arena.CleavePhase == AttackPhase.Ready
@@ -41,13 +48,29 @@ public sealed class RunSession
     public void Restart()
     {
         _kaelen = new EnemyAI();
-        StartEncounter(1);
+        PrepareEncounter(1);
+    }
+
+    public void AdvanceDialogue()
+    {
+        if (Phase != RunPhase.Dialogue)
+            return;
+
+        if (!IsLastDialogueLine)
+        {
+            _dialogueLineIndex++;
+            return;
+        }
+
+        Phase = RunPhase.Fighting;
+        if (EncounterNumber == Tuning.GraveSpikeUnlockEncounter)
+            GraveSpikeUnlockNoticeRemaining = Tuning.GraveSpikeUnlockNoticeDuration;
     }
 
     public void Update(float dt, int direction, bool jumpPressed = false, bool rollPressed = false,
         bool cleavePressed = false, bool graveSpikePressed = false)
     {
-        if (!float.IsFinite(dt) || dt <= 0f)
+        if (Phase == RunPhase.Dialogue || !float.IsFinite(dt) || dt <= 0f)
             return;
 
         // Small steps give Kaelen time to read a tell before a long frame reaches the strike.
@@ -62,8 +85,8 @@ public sealed class RunSession
                 timeRemaining -= pause;
                 if (_respawnSeconds == 0)
                 {
-                    // The new duel starts at the spawn positions on its first frame.
-                    StartEncounter(EncounterNumber + 1);
+                    // Show the resurrected Kaelen at his spawn before the next fight.
+                    PrepareEncounter(EncounterNumber + 1);
                     return;
                 }
             }
@@ -109,15 +132,14 @@ public sealed class RunSession
         }
     }
 
-    private void StartEncounter(int number)
+    private void PrepareEncounter(int number)
     {
         EncounterNumber = number;
         Arena = new Arena(Tuning.GetEnemyProfile(number), Tuning.VaelenMaxHealth);
         _kaelen.BeginEncounter(number);
         _respawnSeconds = 0;
-        GraveSpikeUnlockNoticeRemaining = number == Tuning.GraveSpikeUnlockEncounter
-            ? Tuning.GraveSpikeUnlockNoticeDuration
-            : 0f;
-        Phase = RunPhase.Fighting;
+        GraveSpikeUnlockNoticeRemaining = 0f;
+        _dialogueLineIndex = 0;
+        Phase = RunPhase.Dialogue;
     }
 }

@@ -25,6 +25,7 @@ dotnet test TheLastRoom.slnx
 | Title and Options | Mouse or Up/Down (also W/S) | Select a button |
 | Title and Options | Left click or Enter | Activate the selection |
 | Options | Escape or Back | Return to the title |
+| Dialogue | Enter | Advance dialogue or begin the fight |
 | Arena | A/D or Left/Right | Move |
 | Arena | Space | Jump |
 | Arena | Either Shift | Dodge |
@@ -34,7 +35,7 @@ dotnet test TheLastRoom.slnx
 | Arena result | R | Restart the run directly |
 | Arena | Escape | Exit the game |
 
-Start begins a fresh run. Vaelen starts each encounter at full health. Options includes a fullscreen/windowed toggle for the current session and the controls reference. Exit closes the application.
+Start begins a fresh run with the opening dialogue. Kaelen and Vaelen speak again after each resurrection. Press Enter to advance each line and begin the fight. Vaelen starts each encounter at full health. Options includes a fullscreen/windowed toggle for the current session and the controls reference. Exit closes the application.
 
 ## Artwork and feedback
 
