@@ -129,11 +129,11 @@ internal static class AnimationTests
     {
         RunSession run = ReachFinalEncounter();
         Arena arena = run.Arena;
-        const float gap = 33.5f;
+        const float gap = 35.5f;
 
         // Arrange the fixture before giving the live RunSession the actual Cleave input.
         float kaelenWalk = arena.VaelenX - arena.KaelenX - gap;
-        arena.Update(kaelenWalk / Tuning.GetEnemyProfile(3).MoveSpeed, 0, false, false, false,
+        arena.Update(kaelenWalk / Tuning.GetEnemyProfile(RunSession.EncounterCount).MoveSpeed, 0, false, false, false,
             new EnemyIntent(1, false));
         float initialX = arena.KaelenX;
         run.Update(Step, 0, cleavePressed: true);
@@ -153,7 +153,7 @@ internal static class AnimationTests
     {
         RunSession run = ReachFinalEncounter();
         Arena arena = run.Arena;
-        PlaceVaelenRightOfKaelen(arena, 33.5f);
+        PlaceVaelenRightOfKaelen(arena, 3f);
         Require(arena.KaelenX == Tuning.ArenaLeft, "Kaelen must start the fixture against the wall.");
 
         run.Update(Step, 0, cleavePressed: true);
@@ -172,18 +172,7 @@ internal static class AnimationTests
         RunSession run = DialogueTests.StartFight();
         for (int encounter = 1; encounter < RunSession.EncounterCount; encounter++)
         {
-            while (run.Phase == RunPhase.Fighting)
-            {
-                Arena arena = run.Arena;
-                AdvanceUntil(run, () => arena.KaelenSwordPhase == AttackPhase.Recovery
-                    && arena.CleavePhase == AttackPhase.Ready && arena.VaelenFacesLeft
-                    && arena.VaelenX > arena.KaelenX && arena.VaelenX - arena.KaelenX <= Tuning.CleaveReach,
-                    "a reachable opening during Kaelen's actual sword recovery");
-
-                int before = arena.KaelenHealth;
-                run.Update(Step, 0, cleavePressed: true);
-                AdvanceUntil(run, () => arena.KaelenHealth < before, "the player's Cleave to land");
-            }
+            EnemyAITests.FinishEncounterWithCleaves(run);
 
             Require(run.Phase == RunPhase.Respawning, $"Encounter {encounter} did not end with Kaelen defeated.");
             AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "Kaelen to return for the next encounter");

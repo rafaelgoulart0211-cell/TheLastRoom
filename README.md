@@ -1,6 +1,6 @@
 # The Last Room
 
-Play as Vaelen, the Ashen King, and defend the throne room against Kaelen. Kaelen returns twice and uses what he learns about your movement and Cleave. Kaelen takes one, two and three Cleaves at full health across the three encounters. From Round 2, Grave Spike gives Vaelen a way to control space or finish a weakened Kaelen.
+Play as Vaelen, the Ashen King, and defend the throne room against Kaelen across ten encounters. Kaelen takes one hit in Round 1, two in Round 2, and three in each later round. His sword deals a fixed 1 HP per hit in Round 1 and gains 2 HP of damage each round, reaching 19 HP in the finale. From Round 2, Grave Spike gives Vaelen a way to control space or finish a weakened Kaelen.
 
 ## Build and run
 
@@ -41,6 +41,6 @@ Start begins a fresh run with the opening dialogue. Kaelen and Vaelen speak agai
 
 The original generated title screen is archived in `Assets_generated/`. A derived 720p title texture and a local patch soften Start’s baked glow when focus moves to another button. The Options text uses DejaVu Serif, with its licence in `TheLastRoom/Content/Fonts/`. The six action atlases come from the supplied strike, jump, and dodge GIFs. The original GIFs and the two unused running references are in `Assets_generated/`. The standing art covers idle and ordinary movement, and Kaelen’s geometric combat cue still indicates his wind-up and active reach.
 
-In the final encounter, Kaelen rolls away from a recognised Cleave if he has room. Near a wall he can instead jump towards Vaelen. Cleave can still hit him in the air.
+Kaelen learns from Vaelen's movement before a Cleave and the visible warnings from Grave Spike. Recent encounters influence how he approaches the next round. He starts with short retreats, then uses rolls and, in the late rounds, can jump towards Vaelen when the wall closes off his escape. A committed sword strike still leaves an opening during recovery.
 
 Grave Spike locks onto Kaelen’s ground position when cast and keeps its 51 × 17 canvas-pixel area inside the arena. The warning and rising crystals precede the damage. A full eruption can deal 135 HP once per cast, and the cooldown is 2.25 seconds. Kaelen can run or roll out of it and can clear the crystals with a timed jump. Availability resets with a fresh run. The original effect GIF and three PNGs are archived in `Assets_generated/`.

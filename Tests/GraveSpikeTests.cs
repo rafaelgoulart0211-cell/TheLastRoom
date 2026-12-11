@@ -17,7 +17,9 @@ internal static class GraveSpikeTests
         ("Vaelen cannot cast Grave Spike while jumping, rolling or committed to Cleave", CastingRequiresUncommittedVaelen),
         ("Grave Spike clears at combat end, through respawn and on restart", ClearsOnCombatEndAndRestart),
         ("A lethal eruption leaves only a brief visual fade", LethalEruptionLeavesVisualOnly),
-        ("The same Grave Spike warning draws faster evasion in Round 3 and respects sword commitment", AiReactsToVisibleWarning),
+        ("Grave Spike evasion improves across the run and respects sword commitment", AiReactsToVisibleWarning),
+        ("All mixes of Cleave and Grave Spike defeat Kaelen in exactly three hits from Round 3", LaterRoundsRequireThreeHits),
+        ("Recent open-approach warnings improve Kaelen's later rune reaction within bounded memory", LearnedSpikeHistoryChangesReaction),
         ("Kaelen can clear an eruption with a timed jump at MonoGame frame intervals", AiJumpsOverEruption),
     ];
 
@@ -179,6 +181,9 @@ internal static class GraveSpikeTests
             && run.GraveSpikeUnlockNoticeRemaining == 0f, "Grave Spike did not remain ready in the fresh third encounter.");
         ExpectCleared(run.Arena, "Round 3 entering combat");
 
+        while (run.EncounterNumber < RunSession.EncounterCount)
+            AdvanceRound(run);
+
         LandCleaveDuringRecovery(run);
         LandCleaveDuringRecovery(run);
         EndEncounterWithCastInFlight(run);
@@ -189,9 +194,9 @@ internal static class GraveSpikeTests
         RunSession losing = DialogueTests.StartFight();
         AdvanceRound(losing);
         Arena losingArena = losing.Arena;
-        int damage = Tuning.VaelenMaxHealth * Tuning.GetEnemyProfile(2).SwordDamagePercent / 100;
-        AdvanceUntil(losing, () => losingArena.VaelenHealth > 0 && losingArena.VaelenHealth <= damage,
-            "Vaelen to reach a lethal sword threshold");
+        int damage = Tuning.GetEnemyProfile(2).SwordDamageHp;
+        EnemyAITests.AdvanceUntil(losing, () => losingArena.VaelenHealth > 0 && losingArena.VaelenHealth <= damage,
+            "Vaelen to reach a lethal sword threshold", 120);
         AdvanceUntil(losing, () => losingArena.KaelenSwordPhase == AttackPhase.WindUp, "a committed lethal sword");
         losing.Update(Step, 0, graveSpikePressed: true);
         Require(losingArena.GraveSpikeEffect.Phase == GraveSpikePhase.Warning, "The defeat fixture lacked a pending spell.");
@@ -236,13 +241,16 @@ internal static class GraveSpikeTests
         var warning = new GraveSpikeThreat(kaelenX, Tuning.GraveSpikeWarning + Tuning.GraveSpikeEmergence);
         var opening = FirstSpikeEvasion(1, ready, warning);
         var adapting = FirstSpikeEvasion(2, ready, warning);
-        var final = FirstSpikeEvasion(3, ready, warning);
-        var committed = FirstSpikeEvasion(3, ready with { SwordPhase = AttackPhase.WindUp }, warning);
+        var middle = FirstSpikeEvasion(6, ready, warning);
+        int finalRound = RunSession.EncounterCount;
+        var final = FirstSpikeEvasion(finalRound, ready, warning);
+        var committed = FirstSpikeEvasion(finalRound, ready with { SwordPhase = AttackPhase.WindUp }, warning);
         Require(opening is null && committed is null, "The same warning triggered evasion in Round 1 or during a committed sword.");
-        Require(adapting is { } second && second.Intent.StartSpikeRoll && final is { } third && third.Time < second.Time,
-            "Free Kaelen did not roll in Round 2 or react earlier to the same warning in Round 3.");
+        Require(adapting is { } second && second.Intent.StartSpikeRoll && middle is { } sixth && final is { } last
+            && last.Time < sixth.Time && sixth.Time < second.Time,
+            $"Kaelen should evade the same warning sooner across the run. Early: {adapting}, middle: {middle}, late: {final}.");
         Require(adapting is { } reactionTwo && reactionTwo.Time >= 0.4f - Step
-            && final is { } reactionThree && reactionThree.Time >= 0.15f - Step,
+            && final is { } reactionFinal && reactionFinal.Time >= Tuning.GetEnemyProfile(finalRound).SpikeReactionDelay - Step,
             "Kaelen began evasion before observing the warning for his encounter delay.");
     }
 
@@ -251,6 +259,12 @@ internal static class GraveSpikeTests
     {
         var kaelen = new EnemyAI();
         kaelen.BeginEncounter(encounter);
+        return FirstSpikeEvasion(kaelen, observation, warning);
+    }
+
+    private static (float Time, EnemyIntent Intent)? FirstSpikeEvasion(EnemyAI kaelen,
+        EnemyObservation observation, GraveSpikeThreat warning)
+    {
         for (int tick = 0; tick < CheckpointUpdateLimit && tick * Step < Tuning.GraveSpikeWarning; tick++)
         {
             EnemyIntent beforeWarning = kaelen.Update(Step, observation);
@@ -272,11 +286,46 @@ internal static class GraveSpikeTests
         return null;
     }
 
+    private static void LearnedSpikeHistoryChangesReaction()
+    {
+        const float kaelenX = 112f;
+        var ready = new EnemyObservation(Tuning.VaelenSpawnX, kaelenX, true, false,
+            AttackPhase.Ready, AttackPhase.Ready);
+        var warning = new GraveSpikeThreat(kaelenX, Tuning.GraveSpikeWarning + Tuning.GraveSpikeEmergence);
+        var sawOpenWarnings = new EnemyAI();
+        var sawCommittedWarnings = new EnemyAI();
+        RecordEarlierWarnings(sawOpenWarnings, ready, warning);
+        RecordEarlierWarnings(sawCommittedWarnings, ready with { SwordPhase = AttackPhase.WindUp }, warning);
+
+        var openResponse = FirstSpikeEvasion(sawOpenWarnings, ready, warning);
+        var committedResponse = FirstSpikeEvasion(sawCommittedWarnings, ready, warning);
+        Require(openResponse is { } open && committedResponse is { } committed && open.Time < committed.Time,
+            $"The same live rune warning should draw a faster reaction after earlier open-approach casts. Open: {openResponse}, committed: {committedResponse}.");
+    }
+
+    private static void RecordEarlierWarnings(EnemyAI kaelen, EnemyObservation observation, GraveSpikeThreat warning)
+    {
+        kaelen.BeginEncounter(2);
+        int capacity = Tuning.KaelenSpikeMemoryCapacity;
+        EnemyObservation visible = observation with { GraveSpike = warning };
+        for (int sample = 1; sample <= capacity + 2; sample++)
+        {
+            kaelen.Update(Step, observation);
+            kaelen.Update(Step, visible);
+            kaelen.Update(Step, visible);
+            Require(kaelen.RememberedSpikeCount == Math.Min(capacity, sample),
+                $"Warning {sample} should produce a single observation within a {capacity}-sample history.");
+        }
+
+        kaelen.BeginEncounter(7);
+        Require(kaelen.RememberedSpikeCount == capacity, "Changing encounters discarded the recent rune observations.");
+    }
+
     private static void AiJumpsOverEruption()
     {
         // A 166,667-tick draw interval can leave a tiny simulation step at the jump decision.
         const float frameSeconds = 0.0166667f;
-        foreach (int encounter in new[] { 2, 3 })
+        foreach (int encounter in new[] { 2, RunSession.EncounterCount })
         {
             RunSession run = DialogueTests.StartFight();
             while (run.EncounterNumber < encounter)
@@ -303,6 +352,44 @@ internal static class GraveSpikeTests
         }
     }
 
+    private static void LaterRoundsRequireThreeHits()
+    {
+        for (int encounter = 3; encounter <= RunSession.EncounterCount; encounter++)
+        {
+            for (int combination = 0; combination < 8; combination++)
+            {
+                EnemyProfile profile = Tuning.GetEnemyProfile(encounter);
+                var arena = new Arena(profile, Tuning.VaelenMaxHealth);
+                const float gap = 18f;
+                float approach = arena.VaelenX - arena.KaelenX - gap;
+                arena.Update(approach / profile.MoveSpeed, 0, false, false, false, new EnemyIntent(1, false));
+                Require(arena.KaelenHealth == 300, $"Round {encounter} must start at 300 HP.");
+
+                for (int hit = 0; hit < 3; hit++)
+                {
+                    bool graveSpike = (combination & (1 << hit)) != 0;
+                    int before = arena.KaelenHealth;
+                    ApplyHitToStationaryKaelen(arena, graveSpike);
+                    int expected = Math.Max(0, before - (graveSpike ? 135 : 100));
+                    Require(arena.KaelenHealth == expected && (arena.KaelenHealth == 0) == (hit == 2),
+                        $"Round {encounter}, attack mix {combination}, hit {hit + 1} should leave Kaelen at {expected} HP.");
+                }
+            }
+        }
+    }
+
+    private static void ApplyHitToStationaryKaelen(Arena arena, bool graveSpike)
+    {
+        for (int tick = 0; tick < CheckpointUpdateLimit && (arena.CleavePhase != AttackPhase.Ready
+            || (graveSpike && !arena.CanCastGraveSpike)); tick++)
+            arena.Update(Step, 0);
+
+        int before = arena.KaelenHealth;
+        arena.Update(Step, 0, false, false, cleavePressed: !graveSpike, enemyIntent: default, graveSpikePressed: graveSpike);
+        for (int tick = 0; tick < CheckpointUpdateLimit && arena.KaelenHealth == before; tick++)
+            arena.Update(Step, 0);
+    }
+
     private static Arena CreateUnlockedArena() => new(Tuning.GetEnemyProfile(2), Tuning.VaelenMaxHealth);
 
     private static void Cast(Arena arena) => arena.Update(Step, 0, false, false, false, default, graveSpikePressed: true);
@@ -316,8 +403,7 @@ internal static class GraveSpikeTests
 
     private static void AdvanceRound(RunSession run)
     {
-        while (run.Phase == RunPhase.Fighting)
-            LandCleaveDuringRecovery(run);
+        EnemyAITests.FinishEncounterWithCleaves(run);
 
         Require(run.Phase == RunPhase.Respawning, $"Encounter {run.EncounterNumber} did not end with Kaelen defeated.");
         AdvanceUntil(run, () => run.Phase == RunPhase.Dialogue, "the next encounter to begin");

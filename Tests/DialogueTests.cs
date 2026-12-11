@@ -17,6 +17,34 @@ internal static class DialogueTests
             new("Vaelen", "A corpse that learns... How tedious."),
         ],
         [
+            new("Kaelen", "I remember how I fell. This time, I'll watch your hands."),
+            new("Vaelen", "Keep your eyes on the staff, then."),
+        ],
+        [
+            new("Kaelen", "Your Cleave only reaches so far. I'll let you swing first."),
+            new("Vaelen", "We'll see how long your patience lasts."),
+        ],
+        [
+            new("Kaelen", "If your runes flare beneath me, I'll move before the crystals rise."),
+            new("Vaelen", "And I'll be watching where you land."),
+        ],
+        [
+            new("Kaelen", "Your throne still stands, Vaelen. So do I."),
+            new("Vaelen", "Then come a little closer, Sir Kaelen."),
+        ],
+        [
+            new("Kaelen", "Each time I fall, I leave another mistake in the grave."),
+            new("Vaelen", "You still have plenty left to make."),
+        ],
+        [
+            new("Kaelen", "I remember each death. Do you remember the first?"),
+            new("Vaelen", "I remember the silence afterwards."),
+        ],
+        [
+            new("Kaelen", "Keep your crown, Vaelen. I came to end your reign."),
+            new("Vaelen", "I wondered when you'd say it plainly."),
+        ],
+        [
             new("Kaelen", "This is the end, Vaelen. No more cycles. No more room for us both."),
             new("Vaelen", "Then strike, hero. Take this burden from my shoulders."),
         ],
@@ -24,8 +52,8 @@ internal static class DialogueTests
 
     internal static readonly (string Name, Action Run)[] Cases =
     [
-        ("The opening and both real respawns show the ordered dialogue and freeze combat until the last line",
-            ShowsThreeScenesBeforeCombat),
+        ("The opening and all nine real respawns show 21 ordered dialogue cards and pause combat",
+            ShowsTenScenesBeforeCombat),
         ("Defeat never starts dialogue and a fresh run restarts at the introduction", DefeatAndRestart),
     ];
 
@@ -46,9 +74,11 @@ internal static class DialogueTests
             "The dialogue did not clear when combat began.");
     }
 
-    private static void ShowsThreeScenesBeforeCombat()
+    private static void ShowsTenScenesBeforeCombat()
     {
         var run = new RunSession();
+        Require(RunSession.EncounterCount == 10 && ExpectedScenes.Sum(scene => scene.Length) == 21,
+            "The run should have ten encounters and 21 dialogue cards.");
         for (int encounter = 1; encounter <= ExpectedScenes.Length; encounter++)
         {
             Require(run.EncounterNumber == encounter && run.Phase == RunPhase.Dialogue && !run.IsResultReady,
@@ -96,7 +126,7 @@ internal static class DialogueTests
         Require(run.EncounterNumber == 2 && run.RememberedCleaveCount > 0,
             "The defeat fixture should carry real observed Cleave history into round two.");
 
-        EnemyAITests.AdvanceUntil(run, () => run.Phase == RunPhase.Defeat, "Kaelen to defeat Vaelen");
+        EnemyAITests.AdvanceUntil(run, () => run.Phase == RunPhase.Defeat, "Kaelen to defeat Vaelen", 120);
         ExpectNoTerminalDialogue(run, RunPhase.Defeat);
 
         run.Restart();
@@ -130,11 +160,7 @@ internal static class DialogueTests
             "Grave Spike cast or began its unlock notice while reading dialogue.");
     }
 
-    private static void DefeatKaelen(RunSession run)
-    {
-        while (run.Phase == RunPhase.Fighting)
-            EnemyAITests.LandCleaveDuringSwordRecovery(run, Math.Max(0, run.Arena.KaelenHealth - Tuning.CleaveDamage));
-    }
+    private static void DefeatKaelen(RunSession run) => EnemyAITests.FinishEncounterWithCleaves(run);
 
     private static void ExpectRespawnPause(RunSession run)
     {

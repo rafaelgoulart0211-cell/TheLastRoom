@@ -338,8 +338,17 @@ public class Game1 : Game
         for (int encounter = 1; encounter <= RunSession.EncounterCount; encounter++)
         {
             var pip = new Rectangle(x, HudMargin, markerSize, markerSize);
-            Color colour = encounter == _run.EncounterNumber ? new Color(223, 175, 85) : new Color(115, 82, 57);
-            _spriteBatch.Draw(_pixel, pip, colour);
+            if (encounter <= _run.EncounterNumber)
+            {
+                Color colour = encounter == _run.EncounterNumber ? new Color(238, 191, 97) : new Color(165, 111, 58);
+                _spriteBatch.Draw(_pixel, pip, colour);
+            }
+            else
+            {
+                _spriteBatch.Draw(_pixel, pip, new Color(115, 82, 57));
+                pip.Inflate(-1, -1);
+                _spriteBatch.Draw(_pixel, pip, new Color(36, 24, 26));
+            }
             x += markerSize + gap;
         }
     }

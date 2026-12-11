@@ -1,6 +1,6 @@
 # The Last Room
 
-The player controls Vaelen, the Ashen King, and defends one Gothic throne room against Sir Kaelen. The vertical slice has three escalating duels, dialogue between encounters, a successful defence or defeat, a restart and one post-defeat ability unlock. Target a two-to-three-minute first-time playthrough.
+The player controls Vaelen, the Ashen King, and defends one Gothic throne room against Sir Kaelen. The vertical slice has ten escalating duels, dialogue between encounters, a successful defence or defeat, a restart and one post-defeat ability unlock. Target at least two minutes of active gameplay for a representative winning playthrough.
 
 ## Project structure
 
@@ -8,8 +8,8 @@ The player controls Vaelen, the Ashen King, and defends one Gothic throne room a
 - `TheLastRoom/` contains the MonoGame DesktopGL app. `Program.cs` starts it and `Game1.cs` handles keyboard input and rendering.
 - `TheLastRoom.Core/` contains game rules in plain C#. Keep gameplay values, including arena and timing values, in `TheLastRoom.Core/Tuning.cs`. Label additional, untested values as provisional.
 - `TheLastRoom/Content/Content.mgcb` lists runtime textures. Keep the original art under `TheLastRoom/Assets/`. Preserve rejected generations and their records for the submission archive when available.
-- `TheLastRoom.Core/EnemyAI.cs` implements Kaelen as a model-based reflex agent. It uses current arena observations and a bounded history of earlier Cleave distances and preceding movement to choose actions.
-- `TheLastRoom.Core/RunSession.cs` owns the three encounters, respawns, outcomes and restart. `Arena.cs` resolves movement and hits inside an encounter.
+- `TheLastRoom.Core/EnemyAI.cs` implements Kaelen as a model-based reflex agent. It uses current arena observations and a bounded history of earlier Cleave tells and visible Grave Spike warnings to choose actions.
+- `TheLastRoom.Core/RunSession.cs` owns the ten encounters, respawns, outcomes and restart. `Arena.cs` resolves movement and hits inside an encounter.
 - `Tests/` contains the graphics-free movement, combat and AI checks. Run them with `dotnet test TheLastRoom.slnx`.
 
 ## Technical and design rules

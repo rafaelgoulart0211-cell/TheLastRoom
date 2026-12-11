@@ -224,10 +224,7 @@ public sealed class Arena
 
         var (walkSeconds, hit) = _kaelenSword.Advance(dt, distanceAhead);
         if (hit)
-        {
-            int damage = Tuning.VaelenMaxHealth * _enemyProfile.SwordDamagePercent / 100;
-            VaelenHealth = Math.Max(0, VaelenHealth - damage);
-        }
+            VaelenHealth = Math.Max(0, VaelenHealth - _enemyProfile.SwordDamageHp);
 
         MoveKaelen(kaelenDirection, walkSeconds);
     }

@@ -57,7 +57,7 @@ public static class Tuning
     public const int VaelenMaxHealth = 100;
     public const int KaelenMaxHealth = 100;
 
-    // Cleave has constant damage as Kaelen's health grows across encounters.
+    // Three landed Cleaves defeat Kaelen once he reaches 300 HP.
     public const int CleaveDamage = 100;
 
     // Provisional Cleave reach in canvas pixels and phase lengths in seconds.
@@ -89,21 +89,29 @@ public static class Tuning
     public const float GraveSpikeUnlockNoticeDuration = 2f;
     internal const float GraveSpikeEscapeMargin = 0.50f;
 
-    internal const int EncounterCount = 3;
+    internal const int EncounterCount = 10;
     internal const float EncounterRespawnDelay = 1.0f;
     internal const float MaxSimulationStep = 1f / 120f;
     internal const float MaxUpdateTime = 0.25f;
-    public const float FinalCleaveReactionDelay = 0.15f;
     internal const int KaelenCleaveMemoryCapacity = 6;
+    internal const int KaelenSpikeMemoryCapacity = 6;
     internal const float KaelenCleaveSpacingMargin = 3f;
-    internal const float KaelenSpacingWait = 0.35f;
+    internal const float KaelenLearnedSpikeReactionBonus = 0.04f;
 
-    // Health, percent of Vaelen's maximum health per landed sword, speed and reaction delay.
+    // The behaviour timings and move speeds are provisional. All timings are in seconds.
+    // Health, sword damage in HP, move speed, then Cleave reaction, Spike reaction, spacing and evasion cooldown.
     internal static EnemyProfile GetEnemyProfile(int encounterNumber) => encounterNumber switch
     {
-        1 => new(KaelenMaxHealth, 1, 54f, 1.0f),
-        2 => new(200, 12, 62f, 0.40f),
-        3 => new(300, 27, 100f, FinalCleaveReactionDelay),
+        1  => new(KaelenMaxHealth, 1, 54f, 1.00f, 0.95f, 0.00f, 0.00f, CleaveEvasion.None),
+        2  => new(200,  3,  62f, 0.40f,  0.40f, 0.35f, 0.00f, CleaveEvasion.None),
+        3  => new(300,  5,  68f, 0.175f, 0.38f, 0.85f, 1.40f, CleaveEvasion.Retreat),
+        4  => new(300,  7,  72f, 0.165f, 0.36f, 1.15f, 1.25f, CleaveEvasion.Retreat),
+        5  => new(300,  9,  77f, 0.155f, 0.33f, 1.60f, 1.10f, CleaveEvasion.Roll),
+        6  => new(300, 11,  82f, 0.150f, 0.31f, 2.00f, 1.05f, CleaveEvasion.Roll),
+        7  => new(300, 13,  87f, 0.145f, 0.29f, 2.35f, 1.00f, CleaveEvasion.Roll),
+        8  => new(300, 15,  91f, 0.140f, 0.27f, 2.65f, 0.95f, CleaveEvasion.RollOrJump),
+        9  => new(300, 17,  96f, 0.135f, 0.25f, 2.85f, 0.90f, CleaveEvasion.RollOrJump),
+        10 => new(300, 19, 100f, 0.130f, 0.23f, 3.05f, 0.85f, CleaveEvasion.RollOrJump),
         _ => throw new ArgumentOutOfRangeException(nameof(encounterNumber))
     };
 
@@ -111,4 +119,5 @@ public static class Tuning
 }
 
 internal readonly record struct EnemyProfile(
-    int MaxHealth, int SwordDamagePercent, float MoveSpeed, float CleaveReactionDelay);
+    int MaxHealth, int SwordDamageHp, float MoveSpeed, float CleaveReactionDelay,
+    float SpikeReactionDelay, float SpacingWait, float EvasionCooldown, CleaveEvasion CleaveEvasion);
